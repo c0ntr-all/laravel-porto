@@ -85,8 +85,20 @@
           {{ track.duration }}
         </div>
         <q-btn
+          v-if="canAddToPlaylist"
+          class="music-track__action"
+          icon="playlist_add"
+          color="grey-7"
+          round
+          flat
+          dense
+          @click.stop="handleFunction('addToPlaylist')"
+        >
+          <q-tooltip>Add to playlist</q-tooltip>
+        </q-btn>
+        <q-btn
           v-if="canAddToThisPlaylist"
-          class="music-track__add"
+          class="music-track__action"
           :icon="inPlaylist ? 'done' : 'add'"
           :color="inPlaylist ? 'positive' : 'primary'"
           :disable="inPlaylist"
@@ -100,34 +112,18 @@
             {{ inPlaylist ? 'Already in playlist' : 'Add to playlist' }}
           </q-tooltip>
         </q-btn>
-        <div v-if="filteredActions.length" class="music-track__more">
-          <q-btn color="grey-7" icon="more_horiz" round flat @click.stop>
-            <q-menu cover auto-close>
-              <q-list>
-                <q-item
-                  v-for="action in filteredActions"
-                  :key="action.name"
-                  v-bind="action.to ? { to: action.to } : {}"
-                  clickable
-                  @click="onActionClick(action)"
-                >
-                  <q-item-section>
-                    <div class="flex items-center">
-                      <q-icon
-                        size="xs"
-                        :name="action.icon"
-                        flat
-                        round
-                        dense
-                      />
-                      <div class="q-ml-xs">{{ action.label }}</div>
-                    </div>
-                  </q-item-section>
-                </q-item>
-              </q-list>
-            </q-menu>
-          </q-btn>
-        </div>
+        <q-btn
+          v-if="canDeleteFromPlaylist"
+          class="music-track__action"
+          icon="delete"
+          color="grey-7"
+          round
+          flat
+          dense
+          @click.stop="handleFunction('deleteTrackFromPlaylist')"
+        >
+          <q-tooltip>Remove from playlist</q-tooltip>
+        </q-btn>
       </div>
     </div>
   </div>
@@ -194,8 +190,6 @@
 </template>
 <script lang="ts" setup>
 import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import type { RouteLocationRaw } from 'vue-router'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
 import { getIncluded, handleApiError, handleApiSuccess } from 'src/utils/jsonapi'
 import { api } from 'src/boot/axios'
@@ -218,14 +212,6 @@ interface Playlist {
       data: PlaylistTrack[]
     }
   }
-}
-
-// TODO: Common Interface Exists
-interface Action {
-  name: string
-  label: string
-  icon: string
-  to?: RouteLocationRaw
 }
 
 interface ApiResponseTrack {
@@ -270,7 +256,6 @@ const props = defineProps<{
   adding?: boolean
 }>()
 const musicPlayer = useMusicPlayer()
-const route = useRoute()
 const isCurrent = computed(() => musicPlayer.isCurrentTrack(props.track.id))
 const isPlaying = computed(() => isCurrent.value && musicPlayer.isPlaying)
 const trackArtists = computed(() => listTrackArtists(props.track))
@@ -279,22 +264,6 @@ const seekProgress = computed({
   get: () => musicPlayer.progress,
   set: value => musicPlayer.seekToProgress(value)
 })
-const albumId = computed(() => props.track.album?.id)
-const canGoToAlbum = computed(() => Boolean(albumId.value) && route.name !== 'album')
-
-const availableActions: Action[] = [{
-  name: 'addToPlaylist',
-  label: 'Add to playlist',
-  icon: 'add'
-}, {
-  name: 'addToThisPlaylist',
-  label: 'Add to playlist',
-  icon: 'add'
-}, {
-  name: 'deleteTrackFromPlaylist',
-  label: 'Remove from playlist',
-  icon: 'delete'
-}]
 
 const track = ref<ITrack>({ ...props.track, rate: props.track.rate ?? 0 })
 const showPlaylistModal = ref(false)
@@ -304,26 +273,17 @@ const filteredPlaylists = ref<Playlist[]>([])
 const playlistSearch = ref('')
 const selectedPlaylistsIds = ref<string[]>([])
 
+const canAddToPlaylist = computed(() => (
+  Boolean(props.actions?.includes('addToPlaylist'))
+))
+
 const canAddToThisPlaylist = computed(() => (
   Boolean(props.actions?.includes('addToThisPlaylist'))
 ))
 
-const filteredActions = computed(() => {
-  const actions = availableActions.filter(item => (
-    props.actions?.includes(item.name) && item.name !== 'addToThisPlaylist'
-  ))
-
-  if (canGoToAlbum.value && albumId.value) {
-    actions.push({
-      name: 'goToAlbum',
-      label: 'Перейти в альбом',
-      icon: 'album',
-      to: { name: 'album', params: { id: albumId.value } }
-    })
-  }
-
-  return actions
-})
+const canDeleteFromPlaylist = computed(() => (
+  Boolean(props.actions?.includes('deleteTrackFromPlaylist'))
+))
 
 const rateTrack = async (value: number): Promise<void> => {
   const previousRate = track.value.rate
@@ -367,14 +327,6 @@ const initPlaylistDialog = async (): Promise<void> => {
     }).finally(() => {
       playlistsLoading.value = false
     })
-}
-
-const onActionClick = (action: Action) => {
-  if (action.to) {
-    return
-  }
-
-  handleFunction(action.name)
 }
 
 const handleFunction = (actionName: string) => {
@@ -551,16 +503,15 @@ watch(playlistSearch, (value) => {
   }
 
   &__end-column {
-    position: relative;
     display: flex;
-    justify-content: center;
+    justify-content: flex-end;
     align-items: center;
+    gap: 2px;
     height: 48px;
   }
 
-  &__add {
+  &__action {
     flex-shrink: 0;
-    margin-left: 4px;
   }
 
   &__time {
@@ -570,11 +521,6 @@ watch(playlistSearch, (value) => {
     font-size: 12px;
     min-width: 3em;
     text-align: right;
-  }
-
-  &__more {
-    position: absolute;
-    visibility: hidden;
   }
 
   &--active,
@@ -601,16 +547,6 @@ watch(playlistSearch, (value) => {
   &:hover {
     .music-track-cover__status-icon {
       display: flex;
-    }
-
-    .music-track__more {
-      visibility: visible;
-    }
-  }
-
-  &:hover:not(.music-track--with-add) {
-    .music-track__time {
-      visibility: hidden;
     }
   }
 }

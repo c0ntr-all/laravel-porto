@@ -23,9 +23,11 @@ RUN curl -sL https://deb.nodesource.com/setup_16.x | bash - \
 # Установка Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Копируем конфиги PHP
+# PHP/FPM configs + entrypoint are baked in (Docker Desktop/WSL file bind-mounts
+# often show up as empty dirs and break the container start).
 COPY docker/php/php.ini /usr/local/etc/php/php.ini
 COPY docker/php/custom.ini /usr/local/etc/php/conf.d/custom.ini
+COPY docker/php/www.conf /usr/local/etc/php-fpm.d/www.conf
 COPY docker/php/entrypoint.sh /usr/local/bin/app-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/app-entrypoint.sh \
     && chmod +x /usr/local/bin/app-entrypoint.sh

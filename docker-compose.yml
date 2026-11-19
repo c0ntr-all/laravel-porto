@@ -6,14 +6,11 @@ services:
         image: home-portal-v2loc-app
         container_name: php-app
         volumes:
+            # App code is in the image. Avoid ./laravel and docker/php/* file
+            # binds — Docker Desktop/WSL may mount them empty and hide artisan.
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Video:/var/www/laravel/storage/mnt/f/Video
-            - ./laravel:/var/www/laravel
-            - ./docker/php/www.conf:/usr/local/etc/php-fpm.d/www.conf
-            - ./docker/php/php.ini:/usr/local/etc/php/php.ini
-            - ./docker/php/custom.ini:/usr/local/etc/php/conf.d/custom.ini
-            - ./docker/php/entrypoint.sh:/usr/local/bin/app-entrypoint.sh
         networks:
             - app-network
         extra_hosts:
@@ -58,7 +55,10 @@ services:
             retries: 5
 
     nginx:
-        image: nginx:alpine
+        build:
+            context: .
+            dockerfile: docker/nginx/Dockerfile
+        image: home-portal-v2loc-nginx
         container_name: nginx-web
         restart: always
         ports:
@@ -66,9 +66,13 @@ services:
         extra_hosts:
             - "docker-porto.loc:host-gateway"
             - "host.docker.internal:host-gateway"
+        # conf.d is baked into the image (see docker/nginx/Dockerfile).
+        # Host binds for conf/laravel are unreliable under Docker Desktop/WSL.
         volumes:
-            - ./laravel:/var/www/laravel
-            - ./docker/nginx/conf.d:/etc/nginx/conf.d
+            - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/usr/share/nginx/images:ro
+            - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music:ro
+            - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images:ro
+            - ${WINDOWS_F_MOUNT:-/mnt/f}/Video:/var/www/laravel/storage/mnt/f/Video:ro
         networks:
             - app-network
         depends_on:

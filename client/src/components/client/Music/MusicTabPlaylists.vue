@@ -2,7 +2,7 @@
   <div class="playlists-tab">
     <div class="row items-center q-col-gutter-sm q-mb-md">
       <div class="col">
-        <div class="text-h6">Playlists</div>
+        <div class="text-h6">My Playlists</div>
         <div class="text-caption text-grey-7">
           {{ playlistStore.playlists.length }} collection{{ playlistStore.playlists.length === 1 ? '' : 's' }}
         </div>

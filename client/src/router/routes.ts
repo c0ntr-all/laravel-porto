@@ -85,7 +85,8 @@ const routes: RouteRecordRaw[] = [{
     meta: {
       title: 'Music',
       icon: 'music_note',
-      menu: true
+      menu: true,
+      exact: false
     },
     children: [{
       path: '',
@@ -101,18 +102,29 @@ const routes: RouteRecordRaw[] = [{
         name: 'music-artists',
         component: () => import('components/client/Music/MusicTabArtists.vue')
       }, {
-        path: 'playlists',
-        name: 'music-playlists',
-        component: () => import('components/client/Music/MusicTabPlaylists.vue')
-      }, {
         path: 'tags',
         name: 'music-tags',
         component: () => import('components/client/Music/MusicTabTags.vue')
-      }, {
-        path: 'history',
-        name: 'music-history',
-        component: () => import('components/client/Music/MusicTabHistory.vue')
       }]
+    }, {
+      path: 'playlists',
+      name: 'music-playlists',
+      component: () => import('components/client/Music/MusicTabPlaylists.vue'),
+      meta: {
+        title: 'My Playlists',
+        icon: 'queue_music',
+        menu: true,
+        exact: false
+      }
+    }, {
+      path: 'history',
+      name: 'music-history',
+      component: () => import('components/client/Music/MusicTabHistory.vue'),
+      meta: {
+        title: 'History',
+        icon: 'history',
+        menu: true
+      }
     }, {
       path: '/music/tags/:slug',
       component: () => import('pages/client/Music/TagPage.vue'),

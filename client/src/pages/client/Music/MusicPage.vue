@@ -18,18 +18,8 @@
       />
       <q-route-tab
         exact
-        :to="{ name: 'music-playlists' }"
-        label="Playlists"
-      />
-      <q-route-tab
-        exact
         :to="{ name: 'music-tags' }"
         label="Tags"
-      />
-      <q-route-tab
-        exact
-        :to="{ name: 'music-history' }"
-        label="History"
       />
     </q-tabs>
   </q-card>

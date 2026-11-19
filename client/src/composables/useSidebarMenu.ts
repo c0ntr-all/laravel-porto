@@ -1,7 +1,14 @@
 import { computed } from 'vue'
-import { useRouter, type RouteRecordRaw } from 'vue-router'
+import { useRouter, type RouteMeta, type RouteRecordName, type RouteRecordRaw } from 'vue-router'
 import { SidebarSectionEnum } from 'src/enums/Navigation/SidebarSectionEnum'
 import { useUserStore } from 'src/stores/modules/userStore'
+
+export interface SidebarMenuItem {
+  path: string
+  name?: RouteRecordName | null
+  meta?: RouteMeta
+  children: SidebarMenuItem[]
+}
 
 function sidebarSection(route: RouteRecordRaw): SidebarSectionEnum | null {
   if (route.meta?.sidebar) {
@@ -20,12 +27,45 @@ function layoutChildren(routes: readonly RouteRecordRaw[]): RouteRecordRaw[] {
   return layout?.children ?? []
 }
 
+function collectMenuChildren(route: RouteRecordRaw): SidebarMenuItem[] {
+  const items: SidebarMenuItem[] = []
+
+  const visit = (nodes: RouteRecordRaw[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.meta?.menu && node.name) {
+        items.push({
+          path: node.path,
+          name: node.name,
+          meta: node.meta,
+          children: []
+        })
+      }
+
+      if (node.children?.length) {
+        visit(node.children)
+      }
+    }
+  }
+
+  visit(route.children)
+  return items
+}
+
+function toSidebarItem(route: RouteRecordRaw): SidebarMenuItem {
+  return {
+    path: route.path,
+    name: route.name,
+    meta: route.meta,
+    children: collectMenuChildren(route)
+  }
+}
+
 export function useSidebarMenu() {
   const router = useRouter()
   const userStore = useUserStore()
 
   const itemsBySection = computed(() => {
-    const sections: Record<SidebarSectionEnum, RouteRecordRaw[]> = {
+    const sections: Record<SidebarSectionEnum, SidebarMenuItem[]> = {
       [SidebarSectionEnum.Main]: [],
       [SidebarSectionEnum.Admin]: []
     }
@@ -36,7 +76,7 @@ export function useSidebarMenu() {
         continue
       }
 
-      sections[section].push(route)
+      sections[section].push(toSidebarItem(route))
     }
 
     return sections

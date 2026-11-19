@@ -237,6 +237,32 @@ watch([tagsMatch, tagsNested], () => {
   scheduleEmit()
 })
 
+watch(() => props.selectedTags, (ids) => {
+  applySelected(ids)
+}, { deep: true })
+
+watch(() => props.tagsMatch, (value) => {
+  if (tagsMatch.value === value) {
+    return
+  }
+
+  const previousCanEmit = canEmit
+  canEmit = false
+  tagsMatch.value = value
+  canEmit = previousCanEmit
+})
+
+watch(() => props.tagsNested, (value) => {
+  if (tagsNested.value === value) {
+    return
+  }
+
+  const previousCanEmit = canEmit
+  canEmit = false
+  tagsNested.value = value
+  canEmit = previousCanEmit
+})
+
 onMounted(async () => {
   if (!tagStore.groups.length || !tagStore.tags.length) {
     await tagStore.loadAll()

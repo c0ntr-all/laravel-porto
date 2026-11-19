@@ -65,9 +65,10 @@
 </template>
 
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useMusicCatalogStore } from 'src/stores/modules/musicCatalogStore'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
+import { useMusicTracksFilterRoute } from 'src/composables/client/Music/useMusicTracksFilterRoute'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import MusicTrackCard from 'src/components/client/Music/MusicTrackCard.vue'
 import MusicTracksListSkeleton from 'src/components/client/Music/MusicTracksListSkeleton.vue'
@@ -78,6 +79,7 @@ import { ITrack } from 'src/types'
 
 const catalog = useMusicCatalogStore()
 const musicPlayer = useMusicPlayer()
+const filterRoute = useMusicTracksFilterRoute()
 const trackActions = ['addToPlaylist']
 const searchText = ref(catalog.trackListName)
 
@@ -94,8 +96,19 @@ const { sentinel } = useScrollSentinel(
   () => catalog.hasMoreTracks && !catalog.isTracksLoading && !catalog.isTracksLoadingMore
 )
 
+watch(
+  () => catalog.trackListName,
+  (value) => {
+    if (searchText.value !== value) {
+      searchText.value = value
+    }
+  }
+)
+
 onMounted(() => {
-  void catalog.getTracks()
+  void filterRoute.initialize().then((filter) => {
+    searchText.value = filter.name
+  })
 })
 </script>
 

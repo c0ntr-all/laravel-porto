@@ -17,7 +17,7 @@
             </span>
           </header>
 
-          <div class="history-day__items q-gutter-md">
+          <div class="history-day__items q-gutter-xs">
             <div
               v-for="item in group.items"
               :key="item.id"

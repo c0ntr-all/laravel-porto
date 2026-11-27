@@ -65,6 +65,8 @@ enum ContainerAliasEnum: string
     case GAME_OWNED_GAME = 'game_owned_games';
     // NotesSection
     case NOTE = 'notes';
+    // FinanceSection
+    case FINANCE_TRANSACTION = 'finance_transactions';
 
     public function getContainerMessage(): string
     {
@@ -113,6 +115,7 @@ enum ContainerAliasEnum: string
             self::GAME_OWNED_GAME => 'Игра в библиотеке',
             self::STEAM_USER => 'Профиль Steam',
             self::NOTE => 'Заметка',
+            self::FINANCE_TRANSACTION => 'Финансовая операция',
         };
     }
 

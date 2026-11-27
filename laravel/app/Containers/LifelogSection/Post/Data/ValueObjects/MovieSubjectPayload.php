@@ -24,7 +24,12 @@ final class MovieSubjectPayload extends ValueObject
         }
 
         $watch = null;
-        if (isset($data['season']) || isset($data['episode_from'])) {
+        if (
+            isset($data['season'])
+            || isset($data['episode_from'])
+            || isset($data['episode_to'])
+            || (isset($data['stopped_at']) && $data['stopped_at'] !== '' && $data['stopped_at'] !== null)
+        ) {
             $watch = SeriesWatchProgress::fromArray($data);
         }
 

@@ -37,6 +37,12 @@
         :movie-id="selectedMovie.id"
         class="q-mt-md"
       />
+
+      <PostFormStoppedAtField
+        v-else-if="selectedMovie"
+        v-model="movieStoppedAt"
+        class="q-mt-md"
+      />
     </div>
 
     <div class="lifelog-post-form__title q-px-md q-pt-md q-pb-sm">
@@ -161,8 +167,11 @@ import { MovieTypeEnum, MOVIE_TYPE_LABELS } from 'src/enums/Movie/MovieTypeEnum'
 import { movieApi } from 'src/api/requests/movieApi'
 import { mapMovieResponse, mapMoviesResponse } from 'src/api/mappers/Movie/movie.mapper'
 import {
+  emptyMovieWatchProgress,
   emptySeriesWatchProgress,
   isSeriesWatchValid,
+  isStoppedAtValid,
+  normalizeMovieWatchProgress,
   normalizeSeriesWatchProgress
 } from 'src/utils/LifeLog/seriesWatch'
 import { markEpisodesWatchedIfNeeded } from 'src/utils/Movie/markEpisodesWatched'
@@ -174,6 +183,7 @@ import AppDatetimeField from 'src/components/default/AppDatetimeField.vue'
 import AppDateField from 'src/components/default/AppDateField.vue'
 import PostFormCreateTags from 'src/components/client/LifeLog/forms/PostFormCreateTags.vue'
 import PostFormSeriesWatchFields from 'src/components/client/LifeLog/forms/PostFormSeriesWatchFields.vue'
+import PostFormStoppedAtField from 'src/components/client/LifeLog/forms/PostFormStoppedAtField.vue'
 
 interface ITagsRef {
   resetAvailableTags: () => void
@@ -208,6 +218,7 @@ const model = ref<IPostUpdateModel>({
 const hasStartedAt = ref(false)
 const startDatetime = ref('')
 const isStartNullTime = ref(true)
+const movieStoppedAt = ref<string | null>(null)
 
 const watchModel = computed({
   get (): ISeriesWatchProgress {
@@ -243,8 +254,27 @@ const canSubmit = computed(() => {
     return isSeriesWatchValid(model.value.watch, { requireEpisodeSelection: true })
   }
 
-  return true
+  return isStoppedAtValid(movieStoppedAt.value)
 })
+
+function resolveWatchedAt (): string | null {
+  const datePart = model.value.datetime.trim().split(/\s+/)[0]
+  if (!datePart) {
+    return null
+  }
+
+  if (model.value.isNullTime) {
+    return `${datePart} 00:00`
+  }
+
+  const timePart = model.value.datetime.trim().split(/\s+/)[1]
+  const match = timePart?.match(/^(\d{1,2}):(\d{2})/)
+  if (!match) {
+    return `${datePart} 00:00`
+  }
+
+  return `${datePart} ${match[1].padStart(2, '0')}:${match[2]}`
+}
 
 const movieOptionCaption = (movie: IMovie) => {
   const typeLabel = MOVIE_TYPE_LABELS[movie.type] ?? movie.type
@@ -304,9 +334,18 @@ function mapPostToModel (post: IPost): IPostUpdateModel {
     movie_title: null,
     watch: isSeries
       ? (normalizeSeriesWatchProgress(rawPost.watch) ?? emptySeriesWatchProgress())
-      : null,
+      : (normalizeMovieWatchProgress(rawPost.watch) ?? emptyMovieWatchProgress()),
     started_at: rawPost.started_at ?? null
   }
+}
+
+function syncMovieStoppedAtFromModel () {
+  if (isTvSeriesSelected.value) {
+    movieStoppedAt.value = null
+    return
+  }
+
+  movieStoppedAt.value = model.value.watch?.stopped_at ?? null
 }
 
 function syncMovieFieldsToModel () {
@@ -316,9 +355,13 @@ function syncMovieFieldsToModel () {
     model.value.content_type = PostContentTypeEnum.MOVIE
 
     if (selectedMovie.value.type === MovieTypeEnum.TV_SERIES) {
-      model.value.watch = model.value.watch ?? emptySeriesWatchProgress()
+      model.value.watch = normalizeSeriesWatchProgress(model.value.watch) ??
+        emptySeriesWatchProgress()
+      movieStoppedAt.value = null
     } else {
-      model.value.watch = null
+      model.value.watch = movieStoppedAt.value
+        ? { ...emptyMovieWatchProgress(), stopped_at: movieStoppedAt.value }
+        : emptyMovieWatchProgress()
     }
 
     return
@@ -328,6 +371,7 @@ function syncMovieFieldsToModel () {
   model.value.movie_title = movieInput.value.trim() || null
   model.value.content_type = PostContentTypeEnum.MOVIE
   model.value.watch = null
+  movieStoppedAt.value = null
 }
 
 const onMovieInputValue = (value: string) => {
@@ -417,10 +461,16 @@ async function submit () {
   syncStartedAtToModel()
   isSubmitting.value = true
 
+  const wasDraft = Boolean(props.post.is_draft)
+  const publishing = wasDraft && !model.value.is_draft
   const movieId = selectedMovie.value?.id ?? null
   const episodeIdsToMark = isTvSeriesSelected.value
     ? [...(model.value.watch?.episode_ids ?? [])]
     : []
+  const watchedAt = resolveWatchedAt()
+  const shouldMarkWatched = !model.value.is_draft && (
+    publishing || episodeIdsToMark.length > 0
+  )
 
   try {
     const updatedPost = await postStore.updatePost(
@@ -437,15 +487,16 @@ async function submit () {
       applyStartedAtToForm(nextModel.started_at)
       selectedMovie.value = updatedPost.movie ?? null
       movieInput.value = updatedPost.movie?.title ?? ''
+      syncMovieStoppedAtFromModel()
       formTagsRef.value?.resetAvailableTags()
       emit('success')
 
-      if (movieId && episodeIdsToMark.length) {
+      if (shouldMarkWatched && movieId && episodeIdsToMark.length) {
         try {
           const movieResponse = await movieApi.getMovie(movieId)
           const movie = mapMovieResponse(movieResponse)
           const episodes = (movie.seasons ?? []).flatMap(season => season.episodes)
-          await markEpisodesWatchedIfNeeded(episodes, episodeIdsToMark)
+          await markEpisodesWatchedIfNeeded(episodes, episodeIdsToMark, watchedAt)
         } catch {
           // ignore
         }
@@ -475,6 +526,16 @@ watch(selectedMovie, () => {
   syncMovieFieldsToModel()
 })
 
+watch(movieStoppedAt, value => {
+  if (isTvSeriesSelected.value) {
+    return
+  }
+
+  model.value.watch = value
+    ? { ...emptyMovieWatchProgress(), stopped_at: value }
+    : emptyMovieWatchProgress()
+})
+
 onMounted(() => {
   const initial = mapPostToModel(props.post)
   model.value = initial
@@ -482,6 +543,7 @@ onMounted(() => {
   applyStartedAtToForm(initial.started_at)
   selectedMovie.value = props.post.movie ?? null
   movieInput.value = props.post.movie?.title ?? ''
+  syncMovieStoppedAtFromModel()
 })
 </script>
 

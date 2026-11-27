@@ -22,8 +22,10 @@ class MarkEpisodeWatchedTask extends ParentTask
             'episode_id' => $episode->id,
         ]);
 
+        $resolvedWatchedAt = $watchedAt ?? now();
+
         if (!$watch->exists) {
-            $watch->watched_at = $watchedAt ?? now();
+            $watch->watched_at = $resolvedWatchedAt;
             $watch->save();
         }
 
@@ -31,7 +33,7 @@ class MarkEpisodeWatchedTask extends ParentTask
         $movieId = (int) ($episode->season?->movie_id ?? 0);
 
         if ($movieId > 0) {
-            $this->addMovieToWatchedFolderByMovieIdTask->run($userId, $movieId);
+            $this->addMovieToWatchedFolderByMovieIdTask->run($userId, $movieId, $resolvedWatchedAt);
         }
 
         return $watch->refresh();

@@ -49,8 +49,14 @@ export const movieApi = {
     return response.data
   },
 
-  async markEpisodeWatched(id: string): Promise<IJsonApiResponse> {
-    const response = await api.post(`v1/movie/episodes/${id}/watch`)
+  async markEpisodeWatched(
+    id: string,
+    watchedAt?: string | null
+  ): Promise<IJsonApiResponse> {
+    const payload = watchedAt
+      ? { watched_at: watchedAt }
+      : undefined
+    const response = await api.post(`v1/movie/episodes/${id}/watch`, payload)
 
     return response.data
   },

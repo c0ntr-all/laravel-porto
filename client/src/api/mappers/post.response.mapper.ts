@@ -3,7 +3,7 @@ import { mapPostAttachmentsResponse } from 'src/api/mappers/attachment.mapper'
 import { normalizeMovie } from 'src/api/mappers/Movie/movie.mapper'
 import { PostContentTypeEnum } from 'src/enums/LifeLog/PostContentTypeEnum'
 import { IMovie } from 'src/types/Movie'
-import { normalizeSeriesWatchProgress } from 'src/utils/LifeLog/seriesWatch'
+import { normalizeWatchProgress } from 'src/utils/LifeLog/seriesWatch'
 import { normalizeStartedAt } from 'src/utils/LifeLog/startedAt'
 
 type PostWithRelations = IPost & {
@@ -109,7 +109,7 @@ export function normalizePost (post: IPost): IPost {
     task: extractPostTask(withRelations),
     album: extractPostAlbum(withRelations),
     note: extractPostNote(withRelations),
-    watch: normalizeSeriesWatchProgress(rawWatch),
+    watch: normalizeWatchProgress(rawWatch),
     started_at: normalizeStartedAt(rawStartedAt),
     comments_count: normalizeCommentsCount(post.comments_count)
   }

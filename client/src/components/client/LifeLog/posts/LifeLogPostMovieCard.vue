@@ -64,6 +64,18 @@
       </div>
 
       <div
+        v-else-if="movieStoppedAtText"
+        class="ll-post-movie-card__watch"
+      >
+        <div class="ll-post-movie-card__watch-label text-caption text-grey-7">
+          Прогресс просмотра
+        </div>
+        <div class="ll-post-movie-card__watch-value">
+          {{ movieStoppedAtText }}
+        </div>
+      </div>
+
+      <div
         v-if="watchPeriodText"
         class="ll-post-movie-card__watch"
       >
@@ -102,6 +114,7 @@ import { useLifeLogPostActions } from 'src/composables/client/Lifelog/useLifeLog
 import { movieWatchPostTitle, formatPostDateTime } from 'src/utils/LifeLog/post'
 import {
   formatSeriesWatchProgress,
+  formatStoppedAtLabel,
   isSeriesWatchPost
 } from 'src/utils/LifeLog/seriesWatch'
 import { formatStartedAtDisplay } from 'src/utils/LifeLog/startedAt'
@@ -132,6 +145,14 @@ const seriesWatchText = computed(() => {
   }
 
   return formatSeriesWatchProgress(props.post.watch)
+})
+
+const movieStoppedAtText = computed(() => {
+  if (isSeriesWatchPost(props.post)) {
+    return ''
+  }
+
+  return formatStoppedAtLabel(props.post.watch?.stopped_at)
 })
 
 const watchPeriodText = computed(() => {

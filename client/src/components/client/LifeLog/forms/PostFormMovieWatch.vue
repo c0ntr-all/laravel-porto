@@ -45,6 +45,12 @@
         :movie-id="selectedMovie.id"
         class="q-mt-md"
       />
+
+      <PostFormStoppedAtField
+        v-else-if="selectedMovie"
+        v-model="movieStoppedAt"
+        class="q-mt-md"
+      />
     </div>
 
     <div class="lifelog-post-form__period q-px-md q-pb-sm">
@@ -141,14 +147,17 @@ import { MovieTypeEnum, MOVIE_TYPE_LABELS } from 'src/enums/Movie/MovieTypeEnum'
 import { IMovie } from 'src/types/Movie'
 import { ISeriesWatchProgress } from 'src/types/LifeLog/watch'
 import {
+  emptyMovieWatchProgress,
   emptySeriesWatchProgress,
-  isSeriesWatchValid
+  isSeriesWatchValid,
+  isStoppedAtValid
 } from 'src/utils/LifeLog/seriesWatch'
 import { serializeStartedAt } from 'src/utils/LifeLog/startedAt'
 import { markEpisodesWatchedIfNeeded } from 'src/utils/Movie/markEpisodesWatched'
 import AppDatetimeField from 'src/components/default/AppDatetimeField.vue'
 import AppDateField from 'src/components/default/AppDateField.vue'
 import PostFormSeriesWatchFields from 'src/components/client/LifeLog/forms/PostFormSeriesWatchFields.vue'
+import PostFormStoppedAtField from 'src/components/client/LifeLog/forms/PostFormStoppedAtField.vue'
 import LifeLogNullTimeButton from 'src/components/client/LifeLog/forms/LifeLogNullTimeButton.vue'
 
 const postStore = usePostStore()
@@ -170,6 +179,7 @@ const movieInput = ref('')
 const movieOptions = ref<IMovie[]>([])
 const isSearchLoading = ref(false)
 const watchProgress = ref<ISeriesWatchProgress>(emptySeriesWatchProgress())
+const movieStoppedAt = ref<string | null>(null)
 
 const RECENT_MOVIES_LIMIT = 5
 
@@ -196,8 +206,42 @@ const canSubmit = computed(() => {
     return isSeriesWatchValid(watchProgress.value, { requireEpisodeSelection: true })
   }
 
-  return true
+  return isStoppedAtValid(movieStoppedAt.value)
 })
+
+function resolveWatchedAt (): string | null {
+  const datePart = datetime.value.trim().split(/\s+/)[0]
+  if (!datePart) {
+    return null
+  }
+
+  if (isNullTime.value) {
+    return `${datePart} 00:00`
+  }
+
+  const timePart = datetime.value.trim().split(/\s+/)[1]
+  const match = timePart?.match(/^(\d{1,2}):(\d{2})/)
+  if (!match) {
+    return `${datePart} 00:00`
+  }
+
+  return `${datePart} ${match[1].padStart(2, '0')}:${match[2]}`
+}
+
+function resolveWatchPayload (): ISeriesWatchProgress | null {
+  if (isTvSeriesSelected.value) {
+    return { ...watchProgress.value }
+  }
+
+  if (!movieStoppedAt.value) {
+    return null
+  }
+
+  return {
+    ...emptyMovieWatchProgress(),
+    stopped_at: movieStoppedAt.value
+  }
+}
 
 const movieOptionCaption = (movie: IMovie) => {
   const typeLabel = MOVIE_TYPE_LABELS[movie.type] ?? movie.type
@@ -300,6 +344,7 @@ const resetForm = () => {
   movieInput.value = ''
   movieOptions.value = []
   watchProgress.value = emptySeriesWatchProgress()
+  movieStoppedAt.value = null
 }
 
 const submit = async (asDraft: boolean) => {
@@ -315,6 +360,7 @@ const submit = async (asDraft: boolean) => {
   const episodeIdsToMark = isSeries
     ? [...(watchProgress.value.episode_ids ?? [])]
     : []
+  const watchedAt = resolveWatchedAt()
   const title = selectedMovie.value?.title ?? movieInput.value.trim()
   const startedAt = hasStartedAt.value
     ? serializeStartedAt(startDatetime.value, isStartNullTime.value)
@@ -331,7 +377,7 @@ const submit = async (asDraft: boolean) => {
     isNullTime: isNullTime.value,
     movie_id: selectedMovie.value ? Number(selectedMovie.value.id) : null,
     movie_title: selectedMovie.value ? null : movieInput.value.trim(),
-    watch: isSeries ? { ...watchProgress.value } : null,
+    watch: resolveWatchPayload(),
     started_at: startedAt
   }
 
@@ -342,12 +388,12 @@ const submit = async (asDraft: boolean) => {
   try {
     await submission
 
-    if (isSeries && movieId && episodeIdsToMark.length) {
+    if (!asDraft && isSeries && movieId && episodeIdsToMark.length) {
       try {
         const movieResponse = await movieApi.getMovie(movieId)
         const movie = mapMovieResponse(movieResponse)
         const episodes = (movie.seasons ?? []).flatMap(season => season.episodes)
-        await markEpisodesWatchedIfNeeded(episodes, episodeIdsToMark)
+        await markEpisodesWatchedIfNeeded(episodes, episodeIdsToMark, watchedAt)
       } catch {
         // Пост уже создан; отметки эпизодов можно повторить на странице сериала
       }
@@ -371,9 +417,12 @@ watch(isStartNullTime, newValue => {
 })
 
 watch(selectedMovie, movie => {
-  if (movie?.type !== MovieTypeEnum.TV_SERIES) {
-    watchProgress.value = emptySeriesWatchProgress()
+  if (movie?.type === MovieTypeEnum.TV_SERIES) {
+    movieStoppedAt.value = null
+    return
   }
+
+  watchProgress.value = emptySeriesWatchProgress()
 })
 
 onMounted(() => {

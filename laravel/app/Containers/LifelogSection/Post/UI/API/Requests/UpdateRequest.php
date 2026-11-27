@@ -75,17 +75,17 @@ class UpdateRequest extends AuthenticatedRequest
                 'array',
             ],
             'watch.season' => [
-                Rule::requiredIf(fn () => $this->filled('watch')),
+                Rule::requiredIf(fn () => $this->hasSeriesWatchFields()),
                 'integer',
                 'min:1',
             ],
             'watch.episode_from' => [
-                Rule::requiredIf(fn () => $this->filled('watch')),
+                Rule::requiredIf(fn () => $this->hasSeriesWatchFields()),
                 'integer',
                 'min:1',
             ],
             'watch.episode_to' => [
-                Rule::requiredIf(fn () => $this->filled('watch')),
+                Rule::requiredIf(fn () => $this->hasSeriesWatchFields()),
                 'integer',
                 'min:1',
                 'gte:watch.episode_from',
@@ -194,5 +194,18 @@ class UpdateRequest extends AuthenticatedRequest
 
         return $post instanceof Post
             && $post->content_type === PostContentTypeEnum::MOVIE;
+    }
+
+    private function hasSeriesWatchFields(): bool
+    {
+        $watch = $this->input('watch');
+
+        if (!is_array($watch)) {
+            return false;
+        }
+
+        return array_key_exists('season', $watch)
+            || array_key_exists('episode_from', $watch)
+            || array_key_exists('episode_to', $watch);
     }
 }

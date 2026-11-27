@@ -8,6 +8,7 @@ use App\Containers\AppSection\Tag\Data\DTO\TagsCreateDto;
 use App\Containers\AppSection\Tag\Tasks\CreateTagsByNamesTask;
 use App\Containers\LifelogSection\Post\Data\DTO\PostUpdateContextDto;
 use App\Containers\LifelogSection\Post\Data\DTO\PostUpdateDto;
+use App\Containers\LifelogSection\Post\Enums\PostContentTypeEnum;
 use App\Containers\LifelogSection\Post\Models\Post;
 use App\Containers\LifelogSection\Post\Tasks\AttachPostContentTask;
 use App\Containers\LifelogSection\Post\Tasks\ListTagsByNamesTask;
@@ -17,6 +18,7 @@ use App\Containers\LifelogSection\Post\Tasks\UpdatePostTask;
 use App\Containers\LifelogSection\Post\Support\PostContentHandlerRegistry;
 use App\Containers\LifelogSection\Post\UI\API\Requests\UpdateRequest;
 use App\Containers\LifelogSection\Post\UI\API\Transformers\PostTransformer;
+use App\Containers\MovieSection\Folder\Tasks\AddMovieToWatchedFolderByMovieIdTask;
 use App\Ship\Enums\ContainerAliasEnum;
 use App\Ship\Enums\EventTypesEnum;
 use App\Ship\Parents\Actions\UseCaseAction;
@@ -37,6 +39,7 @@ class UpdatePostAction extends UseCaseAction
         private readonly DeleteAttachmentsTask     $deleteAttachmentsTask,
         private readonly CreateAttachmentsTask $createAttachmentsTask,
         private readonly AttachPostContentTask $attachPostContentTask,
+        private readonly AddMovieToWatchedFolderByMovieIdTask $addMovieToWatchedFolderByMovieIdTask,
         private readonly PostContentHandlerRegistry $postContentHandlerRegistry,
     )
     {
@@ -123,9 +126,24 @@ class UpdatePostAction extends UseCaseAction
                 $this->attachPostContentTask->run($updatedPost, $contentAttachDto);
             }
 
-            return $updatedPost
-                ->load($this->postContentHandlerRegistry->eagerLoadRelationsFor())
-                ->loadCount('comments');
+            $updatedPost->load($this->postContentHandlerRegistry->eagerLoadRelationsFor());
+
+            if (
+                !$updatedPost->is_draft
+                && $updatedPost->content_type === PostContentTypeEnum::MOVIE
+            ) {
+                $movieId = (int) ($updatedPost->movies->first()?->id ?? 0);
+
+                if ($movieId > 0) {
+                    $this->addMovieToWatchedFolderByMovieIdTask->run(
+                        $postUpdateContextDto->user_id,
+                        $movieId,
+                        $updatedPost->datetime,
+                    );
+                }
+            }
+
+            return $updatedPost->loadCount('comments');
         });
 
         $this->recordUseCase($updatedPost);

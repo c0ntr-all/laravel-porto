@@ -3,7 +3,8 @@ import { IMovieEpisode } from 'src/types/Movie'
 
 export async function markEpisodesWatchedIfNeeded (
   episodes: IMovieEpisode[],
-  episodeIds: string[]
+  episodeIds: string[],
+  watchedAt?: string | null
 ): Promise<void> {
   const idSet = new Set(episodeIds)
   const toMark = episodes.filter(
@@ -15,6 +16,6 @@ export async function markEpisodesWatchedIfNeeded (
   }
 
   await Promise.all(
-    toMark.map(episode => movieApi.markEpisodeWatched(episode.id))
+    toMark.map(episode => movieApi.markEpisodeWatched(episode.id, watchedAt))
   )
 }

@@ -81,7 +81,7 @@ export function buildOptimisticPost(model: IPostModel, user: IUser): IPost {
   const [datePart, timePart = ''] = model.datetime.split(' ')
   const contentType = model.content_type ?? PostContentTypeEnum.DEFAULT
   const isMoviePost = contentType === PostContentTypeEnum.MOVIE
-  const isSeriesPost = isMoviePost && Boolean(model.watch)
+  const isSeriesPost = isMoviePost && model.watch?.season != null
   const movieTitle = model.title?.trim() ?? ''
 
   return {
@@ -117,7 +117,7 @@ export function buildOptimisticPost(model: IPostModel, user: IUser): IPost {
           seasons: []
         }
       : null,
-    watch: isSeriesPost ? (model.watch ?? null) : null,
+    watch: isMoviePost ? (model.watch ?? null) : null,
     started_at: isMoviePost ? (normalizeStartedAt(model.started_at) ?? null) : null,
     task: model.task ?? null,
     album: model.album

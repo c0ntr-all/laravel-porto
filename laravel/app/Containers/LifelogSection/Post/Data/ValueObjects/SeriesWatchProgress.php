@@ -8,21 +8,25 @@ use InvalidArgumentException;
 final class SeriesWatchProgress extends ValueObject
 {
     public function __construct(
-        public readonly int $season,
-        public readonly int $episodeFrom,
-        public readonly int $episodeTo,
+        public readonly ?int $season = null,
+        public readonly ?int $episodeFrom = null,
+        public readonly ?int $episodeTo = null,
         public readonly ?string $stoppedAt = null,
     ) {
-        if ($this->season < 1) {
-            throw new InvalidArgumentException('season must be >= 1.');
-        }
+        if ($this->hasSeriesProgress()) {
+            if ($this->season === null || $this->season < 1) {
+                throw new InvalidArgumentException('season must be >= 1.');
+            }
 
-        if ($this->episodeFrom < 1) {
-            throw new InvalidArgumentException('episode_from must be >= 1.');
-        }
+            if ($this->episodeFrom === null || $this->episodeFrom < 1) {
+                throw new InvalidArgumentException('episode_from must be >= 1.');
+            }
 
-        if ($this->episodeTo < $this->episodeFrom) {
-            throw new InvalidArgumentException('episode_to must be >= episode_from.');
+            if ($this->episodeTo === null || $this->episodeTo < $this->episodeFrom) {
+                throw new InvalidArgumentException('episode_to must be >= episode_from.');
+            }
+        } elseif ($this->stoppedAt === null) {
+            throw new InvalidArgumentException('watch requires series progress or stopped_at.');
         }
 
         if ($this->stoppedAt !== null && !$this->isValidTime($this->stoppedAt)) {
@@ -37,27 +41,40 @@ final class SeriesWatchProgress extends ValueObject
             $stoppedAt = null;
         }
 
+        $hasSeason = array_key_exists('season', $data) && $data['season'] !== null && $data['season'] !== '';
+        $hasEpisodeFrom = array_key_exists('episode_from', $data) && $data['episode_from'] !== null && $data['episode_from'] !== '';
+        $hasEpisodeTo = array_key_exists('episode_to', $data) && $data['episode_to'] !== null && $data['episode_to'] !== '';
+
         return new self(
-            season: (int) ($data['season'] ?? 0),
-            episodeFrom: (int) ($data['episode_from'] ?? 0),
-            episodeTo: (int) ($data['episode_to'] ?? 0),
+            season: $hasSeason ? (int) $data['season'] : null,
+            episodeFrom: $hasEpisodeFrom ? (int) $data['episode_from'] : null,
+            episodeTo: $hasEpisodeTo ? (int) $data['episode_to'] : null,
             stoppedAt: is_string($stoppedAt) ? self::normalizeTime($stoppedAt) : null,
         );
     }
 
+    public function hasSeriesProgress(): bool
+    {
+        return $this->season !== null
+            || $this->episodeFrom !== null
+            || $this->episodeTo !== null;
+    }
+
     public function toArray(): array
     {
-        $data = [
-            'season' => $this->season,
-            'episode_from' => $this->episodeFrom,
-            'episode_to' => $this->episodeTo,
-            'stopped_at' => $this->stoppedAt,
-        ];
+        $data = [];
 
-        return array_filter(
-            $data,
-            static fn (mixed $value): bool => $value !== null
-        );
+        if ($this->hasSeriesProgress()) {
+            $data['season'] = $this->season;
+            $data['episode_from'] = $this->episodeFrom;
+            $data['episode_to'] = $this->episodeTo;
+        }
+
+        if ($this->stoppedAt !== null) {
+            $data['stopped_at'] = $this->stoppedAt;
+        }
+
+        return $data;
     }
 
     private static function normalizeTime(string $time): string

@@ -6,6 +6,7 @@ use App\Containers\MovieSection\Folder\Enums\SystemMovieFolderEnum;
 use App\Containers\MovieSection\Folder\Models\Folder;
 use App\Containers\MovieSection\Movie\Tasks\FindMovieByIdTask;
 use App\Ship\Parents\Tasks\Task as ParentTask;
+use Illuminate\Support\Carbon;
 
 class AddMovieToWatchedFolderByMovieIdTask extends ParentTask
 {
@@ -16,7 +17,7 @@ class AddMovieToWatchedFolderByMovieIdTask extends ParentTask
     ) {
     }
 
-    public function run(int $userId, int $movieId): void
+    public function run(int $userId, int $movieId, ?Carbon $addedAt = null): void
     {
         $this->ensureSystemMovieFoldersTask->run($userId);
 
@@ -27,6 +28,6 @@ class AddMovieToWatchedFolderByMovieIdTask extends ParentTask
 
         $movie = $this->findMovieByIdTask->run($movieId);
 
-        $this->attachMovieToFolderTask->run($folder, $movie);
+        $this->attachMovieToFolderTask->run($folder, $movie, $addedAt);
     }
 }

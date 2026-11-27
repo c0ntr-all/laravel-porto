@@ -8,6 +8,12 @@ class WatchRequest extends AuthenticatedRequest
 {
     public function rules(): array
     {
-        return [];
+        return [
+            'watched_at' => [
+                'sometimes',
+                'nullable',
+                'date_format:Y-m-d H:i',
+            ],
+        ];
     }
 }

@@ -49,17 +49,8 @@
       </q-select>
     </template>
 
-    <q-input
+    <PostFormStoppedAtField
       v-model="stoppedAtInput"
-      label="Остановился на (если не до конца)"
-      hint="Время на последней серии, например 00:32 или 00:32:15"
-      outlined
-      dense
-      clearable
-      placeholder="00:32:15"
-      :rules="[
-        val => !val || /^\d{1,2}:\d{2}(:\d{2})?$/.test(String(val).trim()) || 'Формат H:i или H:i:s'
-      ]"
       @update:model-value="onStoppedAtChange"
     />
   </div>
@@ -72,6 +63,7 @@ import { mapMovieResponse } from 'src/api/mappers/Movie/movie.mapper'
 import { IMovieEpisode, IMovieSeason } from 'src/types/Movie'
 import { ISeriesWatchProgress } from 'src/types/LifeLog/watch'
 import { emptySeriesWatchProgress } from 'src/utils/LifeLog/seriesWatch'
+import PostFormStoppedAtField from 'src/components/client/LifeLog/forms/PostFormStoppedAtField.vue'
 
 const props = defineProps<{
   movieId: string | null
@@ -86,7 +78,7 @@ const seasons = ref<IMovieSeason[]>([])
 const isSeasonsLoading = ref(false)
 const selectedSeason = ref<IMovieSeason | null>(null)
 const selectedEpisodes = ref<IMovieEpisode[]>([])
-const stoppedAtInput = ref(props.modelValue?.stopped_at ?? '')
+const stoppedAtInput = ref<string | null>(props.modelValue?.stopped_at ?? null)
 
 let loadRequestId = 0
 
@@ -112,7 +104,7 @@ function buildWatchFromSelection (): ISeriesWatchProgress {
   if (!season || !episodes.length) {
     return {
       ...emptySeriesWatchProgress(),
-      stopped_at: stoppedAtInput.value.trim() || null,
+      stopped_at: stoppedAtInput.value,
       episode_ids: []
     }
   }
@@ -123,7 +115,7 @@ function buildWatchFromSelection (): ISeriesWatchProgress {
     season: season.number,
     episode_from: numbers[0],
     episode_to: numbers[numbers.length - 1],
-    stopped_at: stoppedAtInput.value.trim() || null,
+    stopped_at: stoppedAtInput.value,
     episode_ids: episodes.map(episode => episode.id)
   }
 }
@@ -137,15 +129,14 @@ function onSeasonChange () {
   emitFromSelection()
 }
 
-function onStoppedAtChange (value: string | number | null) {
-  const raw = String(value ?? '').trim()
-  stoppedAtInput.value = raw === '00:00:00' ? '' : raw
+function onStoppedAtChange (value: string | null) {
+  stoppedAtInput.value = value
   emitFromSelection()
 }
 
 function applyModelToSelection (value: ISeriesWatchProgress | null) {
   const next = value ?? emptySeriesWatchProgress()
-  stoppedAtInput.value = next.stopped_at ?? ''
+  stoppedAtInput.value = next.stopped_at ?? null
 
   if (!seasons.value.length) {
     return
@@ -169,10 +160,18 @@ function applyModelToSelection (value: ISeriesWatchProgress | null) {
     return
   }
 
+  const episodeFrom = next.episode_from
+  const episodeTo = next.episode_to
+
+  if (episodeFrom == null || episodeTo == null) {
+    selectedEpisodes.value = []
+    return
+  }
+
   selectedEpisodes.value = season.episodes.filter(
     episode =>
-      episode.number >= next.episode_from &&
-      episode.number <= next.episode_to
+      episode.number >= episodeFrom &&
+      episode.number <= episodeTo
   )
 }
 
@@ -226,7 +225,7 @@ watch(
   () => props.modelValue,
   value => {
     if (!seasons.value.length) {
-      stoppedAtInput.value = value?.stopped_at ?? ''
+      stoppedAtInput.value = value?.stopped_at ?? null
       return
     }
 

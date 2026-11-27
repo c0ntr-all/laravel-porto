@@ -90,12 +90,14 @@ class CreatePostAction extends UseCaseAction
             $this->attachPostContentTask->run($post, $postCreateDto->toContentAttachDto());
 
             if (
-                $postCreateDto->content_type === PostContentTypeEnum::MOVIE
+                !$postCreateDto->is_draft
+                && $postCreateDto->content_type === PostContentTypeEnum::MOVIE
                 && $postCreateDto->movie_id !== null
             ) {
                 $this->addMovieToWatchedFolderByMovieIdTask->run(
                     $postCreateDto->user_id,
                     $postCreateDto->movie_id,
+                    $post->datetime,
                 );
             }
 

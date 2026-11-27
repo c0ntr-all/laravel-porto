@@ -93,4 +93,61 @@ class CreateMoviePostAddsToWatchedFolderTest extends TestCase
 
         $this->assertSame(0, $folder->movies()->count());
     }
+
+    public function test_draft_movie_post_does_not_add_to_watched_folder(): void
+    {
+        $user = User::factory()->create();
+        $movie = Movie::factory()->create();
+
+        app(CreatePostAction::class)->handle(PostCreateDto::from([
+            'user_id' => $user->id,
+            'title' => 'Черновик просмотра',
+            'content_type' => PostContentTypeEnum::MOVIE,
+            'is_draft' => true,
+            'date' => '2026-09-21',
+            'time' => '18:40',
+            'movie_id' => $movie->id,
+            'new_tags' => [],
+            'tags' => [],
+            'attachments' => [],
+        ]));
+
+        $folder = Folder::query()
+            ->where('user_id', $user->id)
+            ->where('slug', SystemMovieFolderEnum::WATCHED->value)
+            ->firstOrFail();
+
+        $this->assertSame(0, $folder->movies()->count());
+    }
+
+    public function test_movie_post_uses_post_datetime_as_folder_added_at(): void
+    {
+        $user = User::factory()->create();
+        $movie = Movie::factory()->create();
+
+        app(CreatePostAction::class)->handle(PostCreateDto::from([
+            'user_id' => $user->id,
+            'title' => 'Посмотрел фильм',
+            'content_type' => PostContentTypeEnum::MOVIE,
+            'date' => '2026-09-21',
+            'time' => '18:40',
+            'movie_id' => $movie->id,
+            'new_tags' => [],
+            'tags' => [],
+            'attachments' => [],
+        ]));
+
+        $folder = Folder::query()
+            ->where('user_id', $user->id)
+            ->where('slug', SystemMovieFolderEnum::WATCHED->value)
+            ->firstOrFail();
+
+        $addedAt = $folder->movies()
+            ->where('movies.id', $movie->id)
+            ->firstOrFail()
+            ->pivot
+            ->added_at;
+
+        $this->assertSame('2026-09-21 18:40:00', (string) $addedAt);
+    }
 }

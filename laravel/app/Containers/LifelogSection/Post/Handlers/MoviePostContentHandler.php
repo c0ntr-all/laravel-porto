@@ -80,21 +80,33 @@ class MoviePostContentHandler implements PostContentHandlerInterface
     private function resolveWatch(Post $post, Movie $movie, PostContentAttachDto $dto): ?SeriesWatchProgress
     {
         if ($dto->hasWatchPayload()) {
+            $watch = $dto->watchProgress();
+
+            if ($watch === null) {
+                return null;
+            }
+
             if ($movie->type !== MovieTypeEnum::TV_SERIES) {
+                if ($watch->hasSeriesProgress()) {
+                    throw ValidationException::withMessages([
+                        'watch' => 'Season and episode progress is allowed only for tv_series.',
+                    ]);
+                }
+
+                return $watch;
+            }
+
+            if (!$watch->hasSeriesProgress()) {
                 throw ValidationException::withMessages([
-                    'watch' => 'Watch progress is allowed only for tv_series.',
+                    'watch' => 'Season and episodes are required for tv_series.',
                 ]);
             }
 
-            return $dto->watchProgress();
+            return $watch;
         }
 
         $current = $this->currentMovie($post);
-        if (
-            $current
-            && (int) $current->id === (int) $movie->id
-            && $movie->type === MovieTypeEnum::TV_SERIES
-        ) {
+        if ($current && (int) $current->id === (int) $movie->id) {
             return $post->watchProgress();
         }
 

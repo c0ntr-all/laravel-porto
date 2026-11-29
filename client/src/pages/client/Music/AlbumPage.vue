@@ -85,6 +85,7 @@ import { albumYear } from 'src/utils/albumDate'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
 import { IAlbumType } from 'src/types'
 import { formatTrackArtist, listTrackArtists } from 'src/api/mappers/Music/track.mapper'
+import { normalizeMusicTags } from 'src/api/mappers/Music/tag.mapper'
 
 interface Artist {
   id: string
@@ -206,7 +207,7 @@ const getAlbum = async (id: string): Promise<void> => {
 
   try {
     const response = await api.get<GetAlbumApiResponse>(`v1/music/albums/${id}`, {
-      params: { include: 'artists,tracks,tracks.artists,tags,versions,parent,discs' }
+      params: { include: 'artists,tracks,tracks.artists,tracks.tags,tags,versions,parent,discs' }
     })
 
     if (requestId !== albumRequestId) {
@@ -228,10 +229,19 @@ const getAlbum = async (id: string): Promise<void> => {
           ...tracks,
           data: tracks.data.map(track => {
             const trackArtists = listTrackArtists(track)
+            const trackRecord = track as ITrack & {
+              relationships?: Record<string, unknown>
+            }
+            const trackTags = getIncluded<Tag>(
+              'tags',
+              trackRecord.relationships ?? {},
+              response.data.included
+            ) as { data: Tag[] }
 
             return {
               ...track,
               artists: trackArtists,
+              tags: normalizeMusicTags(trackTags.data),
               artist: formatTrackArtist({ ...track, artists: trackArtists }, trackArtists.length ? '' : albumArtist)
             }
           })

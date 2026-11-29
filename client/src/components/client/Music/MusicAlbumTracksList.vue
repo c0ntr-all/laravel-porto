@@ -1,11 +1,12 @@
 <template>
   <div class="q-pa-lg">
-    <div class="tracks-list q-gutter-xs q-pr-lg">
+    <div class="tracks-list">
       <MusicTrackCard
         v-for="track in albumTracks"
         :key="track.id"
         :track="track"
         :actions="albumActions"
+        show-tags
         @play="initPlay(track)"
         @remove="removeTrackFromList"
         @rate="onRate"
@@ -75,7 +76,7 @@ watch(
 
 <style lang="scss" scoped>
 .tracks-list {
-  max-width: 700px;
-  border-right: 1px solid #ccc;
+  display: flex;
+  flex-direction: column;
 }
 </style>

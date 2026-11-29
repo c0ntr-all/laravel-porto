@@ -1,130 +1,151 @@
 <template>
   <div
-    class="music-track flex no-wrap self-start items-stretch col-grow q-pr-sm rounded-borders"
+    class="music-track rounded-borders"
     :class="{
       'music-track--active': isCurrent,
-      'music-track--with-add': canAddToThisPlaylist
+      'music-track--with-add': canAddToThisPlaylist,
+      'music-track--with-tags': showTags
     }"
   >
-    <div class="music-track__left" @click="handlePlay">
-      <div class="music-track-cover q-mr-md">
-        <q-img
-          v-if="track.image"
-          :src="track.image"
-          class="music-track-cover__image"
-          :alt="track.name"
-        />
-        <div class="music-track-cover__overlay">
-          <div class="music-track-cover__play-icon">
-            <q-spinner-audio
-              v-if="isPlaying"
-              size="1rem"
-              color="white"
-            />
-            <div class="text-white" v-else>....</div>
-          </div>
-        </div>
-        <q-icon
-          class="music-track-cover__status-icon"
-          size="xs"
-          :name="isPlaying ? 'pause' : 'play_arrow'"
-          flat
-          round
-          dense
-        />
-      </div>
-      <div class="music-track__info">
-        <div class="music-track__title">
-          <div class="music-track__name">
-            <MusicTrackName :name="track.name" :credits="track.credits" />
-          </div>
-          <div class="music-track__artist">
-            <template v-if="trackArtists.length">
-              <template v-for="(artist, index) in trackArtists" :key="artist.id">
-                <router-link
-                  class="music-track__artist-link"
-                  :to="{ name: 'artist-albums', params: { id: artist.id } }"
-                  @click.stop
-                >{{ artist.name }}</router-link>
-                <span v-if="index < trackArtists.length - 1"> • </span>
-              </template>
-            </template>
-            <template v-else>{{ trackArtist }}</template>
-          </div>
-        </div>
-        <div
-          v-if="isCurrent"
-          class="music-track__seek"
-          @click.stop
-          @pointerdown.stop
-        >
-          <AppSlider
-            v-model="seekProgress"
-            compact
-            only-drop
-            :disable="musicPlayer.duration <= 0"
-            :buffered="musicPlayer.bufferedPercents"
+    <div class="music-track__main">
+      <div class="music-track__left" @click="handlePlay">
+        <div class="music-track-cover q-mr-md">
+          <q-img
+            v-if="track.image"
+            :src="track.image"
+            class="music-track-cover__image"
+            :alt="track.name"
           />
+          <div class="music-track-cover__overlay">
+            <div class="music-track-cover__play-icon">
+              <q-spinner-audio
+                v-if="isPlaying"
+                size="1rem"
+                color="white"
+              />
+              <div class="text-white" v-else>....</div>
+            </div>
+          </div>
+          <q-icon
+            class="music-track-cover__status-icon"
+            size="xs"
+            :name="isPlaying ? 'pause' : 'play_arrow'"
+            flat
+            round
+            dense
+          />
+        </div>
+        <div class="music-track__info">
+          <div class="music-track__title">
+            <div class="music-track__name">
+              <MusicTrackName :name="track.name" :credits="track.credits" />
+            </div>
+            <div class="music-track__artist">
+              <template v-if="trackArtists.length">
+                <template v-for="(artist, index) in trackArtists" :key="artist.id">
+                  <router-link
+                    class="music-track__artist-link"
+                    :to="{ name: 'artist-albums', params: { id: artist.id } }"
+                    @click.stop
+                  >{{ artist.name }}</router-link>
+                  <span v-if="index < trackArtists.length - 1"> • </span>
+                </template>
+              </template>
+              <template v-else>{{ trackArtist }}</template>
+            </div>
+          </div>
+          <div
+            v-if="isCurrent"
+            class="music-track__seek"
+            @click.stop
+            @pointerdown.stop
+          >
+            <AppSlider
+              v-model="seekProgress"
+              compact
+              only-drop
+              :disable="musicPlayer.duration <= 0"
+              :buffered="musicPlayer.bufferedPercents"
+            />
+          </div>
+        </div>
+      </div>
+      <div class="music-track__right">
+        <div class="music-track__rate q-gutter-y-md">
+          <q-rating
+            v-model="track.rate"
+            @update:model-value="rateTrack"
+            :max="5"
+            size="1.5em"
+            color="amber"
+            icon="star_border"
+            icon-selected="star"
+          />
+        </div>
+        <div class="music-track__end-column">
+          <div class="music-track__time">
+            {{ track.duration }}
+          </div>
+          <q-btn
+            v-if="canAddToPlaylist"
+            class="music-track__action"
+            icon="playlist_add"
+            color="grey-7"
+            round
+            flat
+            dense
+            @click.stop="handleFunction('addToPlaylist')"
+          >
+            <q-tooltip>Add to playlist</q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="canAddToThisPlaylist"
+            class="music-track__action"
+            :icon="inPlaylist ? 'done' : 'add'"
+            :color="inPlaylist ? 'positive' : 'primary'"
+            :disable="inPlaylist"
+            :loading="adding"
+            round
+            flat
+            dense
+            @click.stop="handleFunction('addToThisPlaylist')"
+          >
+            <q-tooltip>
+              {{ inPlaylist ? 'Already in playlist' : 'Add to playlist' }}
+            </q-tooltip>
+          </q-btn>
+          <q-btn
+            v-if="canDeleteFromPlaylist"
+            class="music-track__action"
+            icon="delete"
+            color="grey-7"
+            round
+            flat
+            dense
+            @click.stop="handleFunction('deleteTrackFromPlaylist')"
+          >
+            <q-tooltip>Remove from playlist</q-tooltip>
+          </q-btn>
         </div>
       </div>
     </div>
-    <div class="music-track__right">
-      <div class="music-track__rate q-gutter-y-md">
-        <q-rating
-          v-model="track.rate"
-          @update:model-value="rateTrack"
-          :max="5"
-          size="1.5em"
-          color="amber"
-          icon="star_border"
-          icon-selected="star"
-        />
-      </div>
-      <div class="music-track__end-column">
-        <div class="music-track__time">
-          {{ track.duration }}
-        </div>
-        <q-btn
-          v-if="canAddToPlaylist"
-          class="music-track__action"
-          icon="playlist_add"
-          color="grey-7"
-          round
-          flat
-          dense
-          @click.stop="handleFunction('addToPlaylist')"
-        >
-          <q-tooltip>Add to playlist</q-tooltip>
-        </q-btn>
-        <q-btn
-          v-if="canAddToThisPlaylist"
-          class="music-track__action"
-          :icon="inPlaylist ? 'done' : 'add'"
-          :color="inPlaylist ? 'positive' : 'primary'"
-          :disable="inPlaylist"
-          :loading="adding"
-          round
-          flat
-          dense
-          @click.stop="handleFunction('addToThisPlaylist')"
-        >
-          <q-tooltip>
-            {{ inPlaylist ? 'Already in playlist' : 'Add to playlist' }}
-          </q-tooltip>
-        </q-btn>
-        <q-btn
-          v-if="canDeleteFromPlaylist"
-          class="music-track__action"
-          icon="delete"
-          color="grey-7"
-          round
-          flat
-          dense
-          @click.stop="handleFunction('deleteTrackFromPlaylist')"
-        >
-          <q-tooltip>Remove from playlist</q-tooltip>
-        </q-btn>
-      </div>
+    <div
+      v-if="showTags"
+      class="music-track__tags"
+      @click.stop
+    >
+      <q-chip
+        v-for="tag in trackTags"
+        :key="tag.id"
+        class="music-track__tag"
+        size="sm"
+        color="primary"
+        text-color="primary"
+        outline
+        dense
+      >
+        {{ tag.name }}
+      </q-chip>
     </div>
   </div>
   <q-dialog v-model="showPlaylistModal" @show="initPlaylistDialog">
@@ -253,18 +274,22 @@ const emit = defineEmits<{
   add: [track: ITrack]
   rate: [payload: { id: string; rate: number }]
 }>()
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   track: ITrack
   actions?: string[]
   playlistId?: string
   inPlaylist?: boolean
   adding?: boolean
-}>()
+  showTags?: boolean
+}>(), {
+  showTags: false
+})
 const musicPlayer = useMusicPlayer()
 const isCurrent = computed(() => musicPlayer.isCurrentTrack(props.track.id))
 const isPlaying = computed(() => isCurrent.value && musicPlayer.isPlaying)
 const trackArtists = computed(() => listTrackArtists(props.track))
 const trackArtist = computed(() => formatTrackArtist(props.track) || 'Unknown artist')
+const trackTags = computed(() => props.track.tags ?? [])
 const seekProgress = computed({
   get: () => musicPlayer.progress,
   set: value => musicPlayer.seekToProgress(value)
@@ -420,7 +445,19 @@ watch(playlistSearch, (value) => {
 <style lang="scss" scoped>
 .music-track {
   position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
   min-height: 48px;
+
+  &__main {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+    padding-right: 8px;
+  }
 
   &__left {
     display: flex;
@@ -436,6 +473,35 @@ watch(playlistSearch, (value) => {
     justify-content: space-between;
     align-items: center;
     flex-shrink: 0;
+  }
+
+  &__tags {
+    display: flex;
+    flex: 1 1 180px;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px 12px;
+  }
+
+  &__tag {
+    max-width: 100%;
+
+    :deep(.q-chip__content) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &--with-tags {
+    .music-track__main {
+      flex: 0 1 700px;
+      max-width: 700px;
+      border-right: 1px solid #ccc;
+    }
   }
 
   &-cover {

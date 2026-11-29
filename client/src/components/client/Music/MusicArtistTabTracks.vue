@@ -40,12 +40,13 @@
     <MusicTracksListSkeleton v-if="catalog.isArtistTracksLoading"/>
     <q-card v-else class="q-mb-md" flat>
       <q-card-section v-if="catalog.artistTracks.length" class="q-pa-lg">
-        <div class="tracks-list q-gutter-xs q-pr-lg">
+        <div class="tracks-list">
           <MusicTrackCard
             v-for="track in catalog.artistTracks"
             :key="track.id"
             :track="track"
             :actions="trackActions"
+            show-tags
             @play="playTrack(track)"
           />
         </div>
@@ -179,7 +180,7 @@ watch(() => props.artistId, () => {
 }
 
 .tracks-list {
-  max-width: 700px;
-  border-right: 1px solid #ccc;
+  display: flex;
+  flex-direction: column;
 }
 </style>

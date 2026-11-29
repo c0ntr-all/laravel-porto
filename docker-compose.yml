@@ -145,8 +145,11 @@ services:
             dockerfile: docker/client/Dockerfile
         container_name: hp-quasar
         restart: unless-stopped
-        # Sources are baked in docker/client/Dockerfile (./client bind is unreliable
-        # under Docker Desktop/WSL). Rebuild client after frontend changes.
+        # Bind ./client for HMR. Anonymous volume keeps image node_modules.
+        # Rebuild client only when package.json / Dockerfile change.
+        volumes:
+            - ./client:/app
+            - /app/node_modules
         environment:
             QUASAR_DEV_HOST: "0.0.0.0"
             QUASAR_DEV_PORT: "9000"

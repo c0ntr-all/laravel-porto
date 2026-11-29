@@ -3,7 +3,27 @@
   <q-card class="q-mb-md" flat v-else>
     <q-card-section>
       <div class="artist-albums q-mb-lg">
-        <div class="text-h5 q-mb-sm">Альбомы</div>
+        <div class="artist-albums__head q-mb-sm">
+          <div class="text-h5">Альбомы</div>
+          <q-btn-toggle
+            v-model="viewMode"
+            unelevated
+            dense
+            toggle-color="primary"
+            color="grey-2"
+            text-color="primary"
+            :options="viewModeOptions"
+          >
+            <template #blocks>
+              <q-icon name="grid_view" size="sm" />
+              <q-tooltip>Блоки</q-tooltip>
+            </template>
+            <template #list>
+              <q-icon name="view_agenda" size="sm" />
+              <q-tooltip>Список</q-tooltip>
+            </template>
+          </q-btn-toggle>
+        </div>
 
         <div
           v-if="typeOptions.length > 1"
@@ -21,16 +41,28 @@
           />
         </div>
 
-        <div
-          v-if="filteredAlbums.length"
-          class="row items-start q-gutter-md"
-        >
-          <AlbumCard
-            v-for="album in filteredAlbums"
-            :key="album.id"
-            :album="album"
-          />
-        </div>
+        <template v-if="filteredAlbums.length">
+          <div
+            v-if="!isList"
+            class="row items-start q-gutter-md"
+          >
+            <MusicAlbumCard
+              v-for="album in filteredAlbums"
+              :key="album.id"
+              :album="album"
+            />
+          </div>
+          <div
+            v-else
+            class="artist-albums__list"
+          >
+            <MusicAlbumRow
+              v-for="album in filteredAlbums"
+              :key="album.id"
+              :album="album"
+            />
+          </div>
+        </template>
         <div
           v-else
           class="text-grey-6"
@@ -43,11 +75,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { artistApi } from 'src/api/requests/artistApi'
 import { mapAlbumsResponse } from 'src/api/mappers/Music/album.mapper'
 import { handleApiError } from 'src/utils/jsonapi'
-import AlbumCard from 'src/components/client/Music/MusicAlbumCard.vue'
+import { useAlbumsViewMode } from 'src/composables/client/Music/useAlbumsViewMode'
+import { AlbumsViewModeEnum } from 'src/enums/Music/AlbumsViewModeEnum'
+import MusicAlbumCard from 'src/components/client/Music/MusicAlbumCard.vue'
+import MusicAlbumRow from 'src/components/client/Music/MusicAlbumRow.vue'
 import ArtistTabAlbumsSkeleton from 'src/components/client/Music/MusicArtistTabAlbumsSkeleton.vue'
 import { IAlbum, IAlbumType } from 'src/types'
 
@@ -57,9 +92,17 @@ const props = defineProps<{
   artistId: string
 }>()
 
+const { viewMode } = useAlbumsViewMode()
 const loading = ref(true)
 const albums = ref<IAlbum[]>([])
 const selectedTypeId = ref<string>(ALL_TYPES)
+
+const viewModeOptions = [
+  { value: AlbumsViewModeEnum.BLOCKS, slot: 'blocks' },
+  { value: AlbumsViewModeEnum.LIST, slot: 'list' }
+]
+
+const isList = computed(() => viewMode.value === AlbumsViewModeEnum.LIST)
 
 const typeOptions = computed(() => {
   const byId = new Map<string, IAlbumType>()
@@ -111,15 +154,36 @@ const getAlbums = async (id: string): Promise<void> => {
   }
 }
 
-onMounted(() => {
-  void getAlbums(props.artistId)
-})
+watch(() => props.artistId, (id) => {
+  if (id) {
+    void getAlbums(id)
+  }
+}, { immediate: true })
 </script>
 
 <style lang="scss" scoped>
 .artist-albums {
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
   &__filters {
     overflow-x: auto;
+  }
+
+  &__list {
+    width: 100%;
+    max-width: 720px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .artist-albums__list {
+    width: 50%;
+    max-width: none;
   }
 }
 </style>

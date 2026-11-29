@@ -247,7 +247,12 @@ interface GetPlaylistsApiResponse {
   }
 }
 
-const emit = defineEmits(['play', 'remove', 'add'])
+const emit = defineEmits<{
+  play: []
+  remove: [id: string]
+  add: [track: ITrack]
+  rate: [payload: { id: string; rate: number }]
+}>()
 const props = defineProps<{
   track: ITrack
   actions?: string[]
@@ -265,7 +270,11 @@ const seekProgress = computed({
   set: value => musicPlayer.seekToProgress(value)
 })
 
-const track = ref<ITrack>({ ...props.track, rate: props.track.rate ?? 0 })
+const initialRate = musicPlayer.getTrackRate(props.track.id)
+const track = ref<ITrack>({
+  ...props.track,
+  rate: initialRate ?? props.track.rate ?? 0
+})
 const showPlaylistModal = ref(false)
 const playlists = ref<Playlist[]>([])
 const playlistsLoading = ref(false)
@@ -285,17 +294,45 @@ const canDeleteFromPlaylist = computed(() => (
   Boolean(props.actions?.includes('deleteTrackFromPlaylist'))
 ))
 
-const rateTrack = async (value: number): Promise<void> => {
-  const previousRate = track.value.rate
+const applyRate = (rate: number): void => {
+  if (track.value.rate === rate) {
+    return
+  }
 
-  await api.post(`v1/music/tracks/${track.value.id}/rate`, {
-    rate: value
-  }).then(response => {
+  track.value.rate = rate
+}
+
+watch(() => props.track.rate, (rate) => {
+  if (rate !== undefined && rate !== null) {
+    applyRate(rate)
+  }
+})
+
+watch(
+  () => musicPlayer.getTrackRate(props.track.id),
+  (rate) => {
+    if (rate !== null) {
+      applyRate(rate)
+    }
+  }
+)
+
+const rateTrack = async (value: number): Promise<void> => {
+  const previousRate = track.value.rate ?? 0
+  track.value.rate = value
+
+  try {
+    const response = await api.post(`v1/music/tracks/${track.value.id}/rate`, {
+      rate: value
+    })
+    musicPlayer.setTrackRate(track.value.id, value)
+    emit('rate', { id: track.value.id, rate: value })
     handleApiSuccess(response.data)
-  }).catch(error => {
-    track.value.rate = previousRate ?? 0
+  } catch (error) {
+    track.value.rate = previousRate
+    musicPlayer.setTrackRate(track.value.id, previousRate)
     handleApiError(error)
-  })
+  }
 }
 
 const initPlaylistDialog = async (): Promise<void> => {

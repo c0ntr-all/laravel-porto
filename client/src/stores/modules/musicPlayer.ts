@@ -858,6 +858,45 @@ export const useMusicPlayer = defineStore('musicPlayer', () => {
     return currentTrack.value?.id === trackId
   }
 
+  function getTrackRate(trackId: string): number | null {
+    if (currentTrack.value?.id === trackId) {
+      return currentTrack.value.rate ?? 0
+    }
+
+    const queued = queue.value.find(track => track.id === trackId)
+    if (queued) {
+      return queued.rate ?? 0
+    }
+
+    const original = originalPlaylist.value.find(track => track.id === trackId)
+    if (original) {
+      return original.rate ?? 0
+    }
+
+    return null
+  }
+
+  function setTrackRate(trackId: string, rate: number): void {
+    let changed = false
+
+    const apply = (track: ITrack | null | undefined): void => {
+      if (!track || track.id !== trackId || track.rate === rate) {
+        return
+      }
+
+      track.rate = rate
+      changed = true
+    }
+
+    apply(currentTrack.value)
+    queue.value.forEach(track => apply(track))
+    originalPlaylist.value.forEach(track => apply(track))
+
+    if (changed) {
+      persistQueue()
+    }
+  }
+
   if (typeof window !== 'undefined') {
     init()
     restorePersistedQueue()
@@ -913,6 +952,8 @@ export const useMusicPlayer = defineStore('musicPlayer', () => {
     toggleShuffle,
     setRepeat,
     cycleRepeat,
-    isCurrentTrack
+    isCurrentTrack,
+    getTrackRate,
+    setTrackRate
   }
 })

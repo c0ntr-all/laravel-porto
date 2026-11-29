@@ -1,11 +1,16 @@
 <template>
-  <q-card class="album-card">
-    <div class="album-card__image">
-      <img :src="album.image">
-    </div>
+  <q-card class="album-card" flat>
+    <router-link
+      :to="albumPath"
+      class="album-card__cover-link"
+    >
+      <div class="album-card__image">
+        <img :src="album.image" :alt="album.name">
+      </div>
+    </router-link>
     <q-card-section class="album-card__info">
       <div class="text-h6">
-        <router-link :to="`/music/albums/${album.id}`" class="album-card__link">
+        <router-link :to="albumPath" class="album-card__link">
           <p class="album-card__title" :title="album.name">{{ album.name }}</p>
         </router-link>
       </div>
@@ -14,28 +19,45 @@
         :album-type="album.album_type"
         :edition="album.edition"
       />
+      <div v-if="visibleTags.length" class="album-card__tags q-gutter-xs q-mt-xs">
+        <q-chip
+          v-for="tag in visibleTags"
+          :key="tag.id"
+          size="sm"
+          color="primary"
+          text-color="primary"
+          outline
+          dense
+        >
+          {{ tag.name }}
+        </q-chip>
+        <q-chip
+          v-if="hiddenTagsCount"
+          size="sm"
+          color="grey-4"
+          text-color="grey-8"
+          dense
+        >
+          +{{ hiddenTagsCount }}
+        </q-chip>
+      </div>
     </q-card-section>
   </q-card>
 </template>
 
 <script lang="ts" setup>
+import { computed } from 'vue'
 import { albumYear } from 'src/utils/albumDate'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
-import { IAlbumType } from 'src/types'
+import { IAlbum } from 'src/types'
 
-interface Album {
-  id: string
-  name: string
-  description?: string | null
-  image: string
-  date?: string | null
-  edition?: string | null
-  album_type?: IAlbumType | string | null
-}
-
-defineProps<{
-  album: Album
+const props = defineProps<{
+  album: IAlbum
 }>()
+
+const albumPath = computed(() => `/music/albums/${props.album.id}`)
+const visibleTags = computed(() => (props.album.tags ?? []).slice(0, 3))
+const hiddenTagsCount = computed(() => Math.max((props.album.tags ?? []).length - 3, 0))
 </script>
 
 <style lang="scss" scoped>
@@ -43,17 +65,27 @@ defineProps<{
   width: 100%;
   max-width: 200px;
 
+  &__cover-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
   &__image {
     margin-bottom: 5px;
 
     img, svg {
+      display: block;
       width: 200px;
       height: 200px;
+      object-fit: cover;
     }
   }
+
   &__info {
     padding: 0 8px;
   }
+
   &__link {
     color: #222;
     text-decoration: none;
@@ -65,6 +97,7 @@ defineProps<{
       color: $primary;
     }
   }
+
   &__title {
     margin-bottom: 5px;
     font-size: 14px;
@@ -72,10 +105,16 @@ defineProps<{
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
   &__year {
     margin-bottom: 5px;
     font-size: 14px;
     color: #777;
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
   }
 }
 </style>

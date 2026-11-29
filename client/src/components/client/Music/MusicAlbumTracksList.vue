@@ -8,16 +8,17 @@
         :actions="albumActions"
         @play="initPlay(track)"
         @remove="removeTrackFromList"
+        @rate="onRate"
       />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
 import MusicTrackCard from 'src/components/client/Music/MusicTrackCard.vue'
-import { ITrack } from 'src/components/client/Music/types'
+import { ITrack } from 'src/types'
 
 interface Props {
   tracks?: {
@@ -32,7 +33,18 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const musicPlayer = useMusicPlayer()
 const albumActions = ['addToPlaylist']
-const tracks = ref(props.tracks.data)
+const tracks = ref<ITrack[]>([])
+
+const syncTracks = (items: ITrack[]): void => {
+  tracks.value = items.map(track => {
+    const playerRate = musicPlayer.getTrackRate(track.id)
+
+    return {
+      ...track,
+      rate: playerRate ?? track.rate ?? 0
+    }
+  })
+}
 
 const initPlay = (track: ITrack) => {
   musicPlayer.toggleTrack(track, tracks.value)
@@ -44,6 +56,21 @@ const removeTrackFromList = (trackId: string) => {
     tracks.value.splice(index, 1)
   }
 }
+
+const onRate = (payload: { id: string; rate: number }) => {
+  const item = tracks.value.find(track => track.id === payload.id)
+  if (item) {
+    item.rate = payload.rate
+  }
+}
+
+watch(
+  () => props.tracks.data,
+  (items) => {
+    syncTracks(items ?? [])
+  },
+  { immediate: true, deep: true }
+)
 </script>
 
 <style lang="scss" scoped>

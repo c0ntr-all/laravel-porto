@@ -2,7 +2,7 @@
   <div class="q-pa-lg">
     <div class="tracks-list q-gutter-xs q-pr-lg">
       <MusicTrackCard
-        v-for="track in tracks"
+        v-for="track in albumTracks"
         :key="track.id"
         :track="track"
         :actions="albumActions"
@@ -33,10 +33,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const musicPlayer = useMusicPlayer()
 const albumActions = ['addToPlaylist']
-const tracks = ref<ITrack[]>([])
+const albumTracks = ref<ITrack[]>([])
 
 const syncTracks = (items: ITrack[]): void => {
-  tracks.value = items.map(track => {
+  albumTracks.value = items.map(track => {
     const playerRate = musicPlayer.getTrackRate(track.id)
 
     return {
@@ -47,18 +47,18 @@ const syncTracks = (items: ITrack[]): void => {
 }
 
 const initPlay = (track: ITrack) => {
-  musicPlayer.toggleTrack(track, tracks.value)
+  musicPlayer.toggleTrack(track, albumTracks.value)
 }
 
 const removeTrackFromList = (trackId: string) => {
-  const index = tracks.value.findIndex(item => item.id === trackId)
+  const index = albumTracks.value.findIndex(item => item.id === trackId)
   if (index !== -1) {
-    tracks.value.splice(index, 1)
+    albumTracks.value.splice(index, 1)
   }
 }
 
 const onRate = (payload: { id: string; rate: number }) => {
-  const item = tracks.value.find(track => track.id === payload.id)
+  const item = albumTracks.value.find(track => track.id === payload.id)
   if (item) {
     item.rate = payload.rate
   }

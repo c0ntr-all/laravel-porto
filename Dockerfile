@@ -35,12 +35,15 @@ RUN sed -i 's/\r$//' /usr/local/bin/app-entrypoint.sh \
 # Настройка рабочей директории
 WORKDIR /var/www/laravel
 
-# Копируем файлы проекта
+# Копируем файлы проекта (vendor в .dockerignore — ставим через composer)
 COPY ./laravel /var/www/laravel
 
-# Настройка прав доступа
-RUN chown -R www-data:www-data /var/www/laravel \
-    && chmod -R 755 /var/www/laravel
+RUN composer install --no-interaction --prefer-dist --optimize-autoloader \
+    && mkdir -p storage/logs storage/framework/{cache,sessions,views} bootstrap/cache app/Ship/Languages \
+    && chown -R www-data:www-data /var/www/laravel \
+    && chmod -R ug+rwX storage bootstrap/cache \
+    && find storage -type d -exec chmod 2775 {} + \
+    && chmod -R 755 /var/www/laravel/app /var/www/laravel/config /var/www/laravel/routes
 
 # Переменные окружения
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="1" \

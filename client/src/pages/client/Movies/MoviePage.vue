@@ -19,7 +19,7 @@
   </div>
 
   <template v-else-if="movieStore.movie">
-    <div class="movie-page" :class="{ 'movie-page--no-aside': !hasActors }">
+    <div class="movie-page">
       <div class="movie-page__poster">
         <q-img
           v-if="poster"
@@ -41,15 +41,30 @@
 
       <div class="movie-page__main">
         <h1 class="movie-page__title">{{ movieStore.movie.title }}</h1>
+        <q-btn
+          class="movie-page__watchlist"
+          flat
+          no-caps
+          dense
+          type="button"
+          padding="2px 8px 2px 0"
+          :aria-pressed="inWatchlist"
+          :loading="watchlistPending"
+          @click="toggleWatchlist"
+        >
+          <q-icon
+            class="movie-page__watchlist-icon"
+            :class="{ 'movie-page__watchlist-icon--active': inWatchlist }"
+            name="bookmark"
+            size="20px"
+          />
+          <span>Буду смотреть</span>
+        </q-btn>
         <div class="movie-page__meta">
           <q-chip color="primary" text-color="white" dense>
             {{ typeLabel }}
           </q-chip>
           <span v-if="movieStore.movie.year">{{ movieStore.movie.year }}</span>
-          <span v-if="ratingLabel" class="movie-page__rating">
-            <q-icon name="star" size="18px" color="amber" />
-            {{ ratingLabel }}
-          </span>
         </div>
         <div v-if="countriesLabel" class="movie-page__line">
           {{ countriesLabel }}
@@ -98,13 +113,15 @@
         <MovieCrewSection :credits="movieStore.movie.credits" :movie-id="movieStore.movie.id" />
       </div>
 
-      <MovieActorsSidebar
-        v-if="hasActors"
-        class="movie-page__aside"
-        :movie-id="movieStore.movie.id"
-        :credits="movieStore.movie.credits"
-        :actors-count="movieStore.movie.actors_count"
-      />
+      <aside class="movie-page__aside">
+        <MovieRatingPanel :rating="movieStore.movie.kp_rating" />
+        <MovieActorsSidebar
+          v-if="hasActors"
+          :movie-id="movieStore.movie.id"
+          :credits="movieStore.movie.credits"
+          :actors-count="movieStore.movie.actors_count"
+        />
+      </aside>
     </div>
 
     <MovieSeasons />
@@ -125,7 +142,9 @@
 <script lang="ts" setup>
 import { computed, watch } from 'vue'
 import { useMovieStore } from 'src/stores/modules/movieStore'
+import { useMovieFolderStore } from 'src/stores/modules/movieFolderStore'
 import { MOVIE_TYPE_LABELS } from 'src/enums/Movie/MovieTypeEnum'
+import { SystemMovieFolderEnum } from 'src/enums/Movie/SystemMovieFolderEnum'
 import { moviePosterUrl } from 'src/api/mappers/Movie/movie.mapper'
 import { movieActorCredits } from 'src/utils/movieCredits'
 import { kinopoiskMovieUrl } from 'src/utils/kinopoisk'
@@ -133,6 +152,7 @@ import AppBackButton from 'src/components/default/AppBackButton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import MovieActorsSidebar from 'src/components/client/Movies/MovieActorsSidebar.vue'
 import MovieCrewSection from 'src/components/client/Movies/MovieCrewSection.vue'
+import MovieRatingPanel from 'src/components/client/Movies/MovieRatingPanel.vue'
 import MovieSeasons from 'src/components/client/Movies/MovieSeasons.vue'
 import MovieWatchHistory from 'src/components/client/Movies/MovieWatchHistory.vue'
 
@@ -141,6 +161,7 @@ const props = defineProps<{
 }>()
 
 const movieStore = useMovieStore()
+const folderStore = useMovieFolderStore()
 
 const poster = computed(() => (
   movieStore.movie ? moviePosterUrl(movieStore.movie) : null
@@ -148,12 +169,20 @@ const poster = computed(() => (
 const typeLabel = computed(() => (
   movieStore.movie ? MOVIE_TYPE_LABELS[movieStore.movie.type] : ''
 ))
-const ratingLabel = computed(() => {
-  if (movieStore.movie?.kp_rating == null) {
-    return ''
+const inWatchlist = computed(() => (
+  movieStore.movie
+    ? folderStore.isMovieInFolder(movieStore.movie, SystemMovieFolderEnum.WATCHLIST)
+    : false
+))
+const watchlistPending = computed(() => {
+  const movie = movieStore.movie
+  const folder = folderStore.folderBySlug(SystemMovieFolderEnum.WATCHLIST)
+
+  if (!movie || !folder) {
+    return false
   }
 
-  return movieStore.movie.kp_rating.toFixed(1)
+  return folderStore.isPending(movie.id, folder.id)
 })
 const countriesLabel = computed(() => (
   movieStore.movie?.countries.map(country => country.name).filter(Boolean).join(', ') ?? ''
@@ -194,10 +223,21 @@ function httpUrl(value: string | null | undefined): string | null {
   }
 }
 
+async function toggleWatchlist(): Promise<void> {
+  const movie = movieStore.movie
+
+  if (!movie) {
+    return
+  }
+
+  await folderStore.toggleMovieFolder(movie, SystemMovieFolderEnum.WATCHLIST)
+}
+
 watch(
   () => props.id,
   (id) => {
     void movieStore.getMovie(id)
+    void folderStore.getFolders()
   },
   { immediate: true }
 )
@@ -237,11 +277,30 @@ watch(
   }
 
   &__title {
-    margin: 0 0 0.75rem;
+    margin: 0 0 0.35rem;
     font-size: 2rem;
     line-height: 1.2;
     font-weight: 700;
     color: #282f53;
+  }
+
+  &__watchlist {
+    margin: 0 0 0.85rem;
+    color: #282f53;
+    font-size: 15px;
+    font-weight: 600;
+
+    :deep(.q-btn__content) {
+      gap: 6px;
+    }
+  }
+
+  &__watchlist-icon {
+    color: #9aa0b8;
+
+    &--active {
+      color: $primary;
+    }
   }
 
   &__meta {
@@ -252,14 +311,6 @@ watch(
     margin-bottom: 0.75rem;
     color: #777a8f;
     font-size: 15px;
-  }
-
-  &__rating {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: #282f53;
-    font-weight: 600;
   }
 
   &__line {
@@ -306,12 +357,9 @@ watch(
   }
 
   &__aside {
+    min-width: 0;
     padding-left: 8px;
     border-left: 1px solid rgba(40, 47, 83, 0.08);
-  }
-
-  &--no-aside {
-    grid-template-columns: 220px minmax(0, 1fr);
   }
 }
 

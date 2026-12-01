@@ -86,6 +86,12 @@
           {{ watchPeriodText }}
         </div>
       </div>
+
+      <div
+        v-if="post.content"
+        class="ll-post-movie-card__note"
+        v-html="post.content"
+      />
     </section>
 
     <footer class="ll-post-card__section ll-post-card__footer">
@@ -276,6 +282,15 @@ const displayMovie = computed((): IMovie => {
 
   &__watch-label {
     margin-bottom: 4px;
+  }
+
+  &__note {
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #3d445c;
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 
   &__watch-value {

@@ -89,9 +89,10 @@ class CreatePostAction extends UseCaseAction
 
             $this->attachPostContentTask->run($post, $postCreateDto->toContentAttachDto());
 
+            // Use persisted post flag — drafts must never land in «Просмотрено».
             if (
-                !$postCreateDto->is_draft
-                && $postCreateDto->content_type === PostContentTypeEnum::MOVIE
+                !$post->is_draft
+                && $post->content_type === PostContentTypeEnum::MOVIE
                 && $postCreateDto->movie_id !== null
             ) {
                 $this->addMovieToWatchedFolderByMovieIdTask->run(
@@ -116,10 +117,11 @@ class CreatePostAction extends UseCaseAction
      */
     public function asController(CreateRequest $request): JsonResponse
     {
-        $postCreateDto = PostCreateDto::from([
-            ...$request->validated(),
-            'user_id' => auth()->id(),
-        ]);
+        $validated = $request->validated();
+        $validated['is_draft'] = $request->boolean('is_draft');
+        $validated['user_id'] = auth()->id();
+
+        $postCreateDto = PostCreateDto::from($validated);
 
         $post = $this->handle($postCreateDto);
 

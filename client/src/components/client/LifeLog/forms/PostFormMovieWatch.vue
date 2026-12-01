@@ -51,6 +51,17 @@
         v-model="movieStoppedAt"
         class="q-mt-md"
       />
+
+      <q-input
+        v-model="note"
+        class="q-mt-md"
+        type="textarea"
+        outlined
+        dense
+        autogrow
+        label="Заметка"
+        hint="Необязательно"
+      />
     </div>
 
     <div class="lifelog-post-form__period q-px-md q-pb-sm">
@@ -180,6 +191,7 @@ const movieOptions = ref<IMovie[]>([])
 const isSearchLoading = ref(false)
 const watchProgress = ref<ISeriesWatchProgress>(emptySeriesWatchProgress())
 const movieStoppedAt = ref<string | null>(null)
+const note = ref('')
 
 const RECENT_MOVIES_LIMIT = 5
 
@@ -345,6 +357,7 @@ const resetForm = () => {
   movieOptions.value = []
   watchProgress.value = emptySeriesWatchProgress()
   movieStoppedAt.value = null
+  note.value = ''
 }
 
 const submit = async (asDraft: boolean) => {
@@ -368,7 +381,7 @@ const submit = async (asDraft: boolean) => {
 
   const postModel = {
     title,
-    content: '',
+    content: note.value.trim(),
     content_type: PostContentTypeEnum.MOVIE,
     is_draft: asDraft,
     tags: [],
@@ -386,9 +399,10 @@ const submit = async (asDraft: boolean) => {
   emit('success')
 
   try {
-    await submission
+    const createdPost = await submission
 
-    if (!asDraft && isSeries && movieId && episodeIdsToMark.length) {
+    // Trust server is_draft — never mark episodes / watched folder for drafts.
+    if (!createdPost.is_draft && isSeries && movieId && episodeIdsToMark.length) {
       try {
         const movieResponse = await movieApi.getMovie(movieId)
         const movie = mapMovieResponse(movieResponse)

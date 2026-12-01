@@ -120,6 +120,38 @@ class CreateMoviePostAddsToWatchedFolderTest extends TestCase
         $this->assertSame(0, $folder->movies()->count());
     }
 
+    public function test_http_draft_movie_post_does_not_add_to_watched_folder(): void
+    {
+        $user = User::factory()->create();
+        $movie = Movie::factory()->create();
+
+        $response = $this->actingAs($user, 'api')
+            ->postJson('/api/v1/lifelog/posts', [
+                'title' => 'Черновик через HTTP',
+                'content_type' => PostContentTypeEnum::MOVIE->value,
+                'is_draft' => true,
+                'date' => '2026-09-21',
+                'time' => '18:40',
+                'movie_id' => $movie->id,
+                'tags' => [],
+                'new_tags' => [],
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.attributes.is_draft', true);
+
+        $folder = Folder::query()
+            ->where('user_id', $user->id)
+            ->where('slug', SystemMovieFolderEnum::WATCHED->value)
+            ->firstOrFail();
+
+        $this->assertSame(0, $folder->movies()->count());
+        $this->assertDatabaseMissing('movie_folder_movie', [
+            'folder_id' => $folder->id,
+            'movie_id' => $movie->id,
+        ]);
+    }
+
     public function test_movie_post_uses_post_datetime_as_folder_added_at(): void
     {
         $user = User::factory()->create();

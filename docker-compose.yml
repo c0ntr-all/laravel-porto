@@ -86,9 +86,13 @@ services:
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Video:/var/www/laravel/storage/mnt/f/Video:ro
+        # Passport (and other in-app HTTP) calls http://docker-porto.loc.
+        # On the host that name is 127.0.0.1; on app-network it must be this nginx.
         networks:
-            - app-network
-            - local-edge
+            app-network:
+                aliases:
+                    - docker-porto.loc
+            local-edge:
         depends_on:
             - app
             - client

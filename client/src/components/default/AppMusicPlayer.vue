@@ -57,9 +57,18 @@
       class="music-player__scrobble"
       :title="scrobbleTitle"
     >
-      <div
-        class="music-player__scrobble-fill"
-        :style="{ width: `${player.scrobbleProgress}%` }"
+      <div class="music-player__scrobble-track">
+        <div
+          class="music-player__scrobble-fill"
+          :style="{ width: `${player.scrobbleProgress}%` }"
+        />
+      </div>
+      <q-icon
+        v-if="player.isScrobbled"
+        class="music-player__scrobble-done"
+        name="check_circle"
+        color="positive"
+        size="16px"
       />
     </div>
 
@@ -149,11 +158,17 @@ const scrobbleTitle = computed(() => {
   }
 
   &__scrobble {
+    display: flex;
     flex-shrink: 0;
+    align-items: center;
     align-self: center;
+    gap: 6px;
+    margin-left: 1rem;
+  }
+
+  &__scrobble-track {
     width: 100px;
     height: 10px;
-    margin-left: 1rem;
     overflow: hidden;
     border-radius: 999px;
     background: #f9e4e4;
@@ -164,6 +179,10 @@ const scrobbleTitle = computed(() => {
     border-radius: inherit;
     background: #ed7d7d;
     transition: width 0.2s linear;
+  }
+
+  &__scrobble-done {
+    flex-shrink: 0;
   }
 }
 </style>

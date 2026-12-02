@@ -394,12 +394,11 @@ const submit = async (asDraft: boolean) => {
     started_at: startedAt
   }
 
-  const submission = postStore.createPost(postModel, [])
-  resetForm()
-  emit('success')
-
   try {
-    const createdPost = await submission
+    const createdPost = await postStore.createPost(postModel, [])
+
+    resetForm()
+    emit('success')
 
     // Trust server is_draft — never mark episodes / watched folder for drafts.
     if (!createdPost.is_draft && isSeries && movieId && episodeIdsToMark.length) {
@@ -412,6 +411,8 @@ const submit = async (asDraft: boolean) => {
         // Пост уже создан; отметки эпизодов можно повторить на странице сериала
       }
     }
+  } catch {
+    // Ошибка уже показана в store; форму и модалку оставляем как есть
   } finally {
     isSubmitting.value = false
     submitMode.value = null

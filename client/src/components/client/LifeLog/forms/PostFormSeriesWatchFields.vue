@@ -63,6 +63,7 @@ import { mapMovieResponse } from 'src/api/mappers/Movie/movie.mapper'
 import { IMovieEpisode, IMovieSeason } from 'src/types/Movie'
 import { ISeriesWatchProgress } from 'src/types/LifeLog/watch'
 import { emptySeriesWatchProgress } from 'src/utils/LifeLog/seriesWatch'
+import { findFirstUnwatchedEpisode } from 'src/utils/movieSeasons'
 import PostFormStoppedAtField from 'src/components/client/LifeLog/forms/PostFormStoppedAtField.vue'
 
 const props = defineProps<{
@@ -134,11 +135,43 @@ function onStoppedAtChange (value: string | null) {
   emitFromSelection()
 }
 
+function hasExplicitEpisodeSelection (value: ISeriesWatchProgress | null | undefined): boolean {
+  if (!value) {
+    return false
+  }
+
+  if (value.episode_ids?.length) {
+    return true
+  }
+
+  return value.season != null &&
+    value.episode_from != null &&
+    value.episode_to != null
+}
+
+function applyUnwatchedDefaultSelection () {
+  const next = findFirstUnwatchedEpisode(seasons.value)
+
+  if (!next) {
+    selectedSeason.value = seasons.value[0] ?? null
+    selectedEpisodes.value = []
+    return
+  }
+
+  selectedSeason.value = next.season
+  selectedEpisodes.value = [next.episode]
+}
+
 function applyModelToSelection (value: ISeriesWatchProgress | null) {
   const next = value ?? emptySeriesWatchProgress()
   stoppedAtInput.value = next.stopped_at ?? null
 
   if (!seasons.value.length) {
+    return
+  }
+
+  if (!hasExplicitEpisodeSelection(next)) {
+    applyUnwatchedDefaultSelection()
     return
   }
 

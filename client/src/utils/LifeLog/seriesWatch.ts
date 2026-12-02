@@ -25,9 +25,6 @@ function normalizeStoppedAt (value: unknown): string | null {
 
 export function emptySeriesWatchProgress (): ISeriesWatchProgress {
   return {
-    season: 1,
-    episode_from: 1,
-    episode_to: 1,
     stopped_at: null,
     episode_ids: []
   }

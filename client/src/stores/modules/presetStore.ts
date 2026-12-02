@@ -51,7 +51,7 @@ export const usePresetStore = defineStore('preset', () => {
 
       return newPreset
     } catch (error: any) {
-      handleApiError(error.message || 'Не удалось создать preset')
+      handleApiError(error)
       throw error
     }
   }
@@ -72,7 +72,7 @@ export const usePresetStore = defineStore('preset', () => {
 
       return updatedPreset
     } catch (error: any) {
-      handleApiError(error.message || 'Не удалось обновить preset')
+      handleApiError(error)
       throw error
     }
   }
@@ -86,7 +86,7 @@ export const usePresetStore = defineStore('preset', () => {
 
       handleApiSuccess(responseData)
     } catch (error: any) {
-      handleApiError(error.message || 'Не удалось удалить preset')
+      handleApiError(error)
       throw error
     }
   }

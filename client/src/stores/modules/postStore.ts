@@ -166,7 +166,7 @@ export const usePostStore = defineStore('post', () => {
         }
       }
 
-      handleApiError(err.message || 'Не удалось создать пост')
+      handleApiError(err)
       throw err
     }
   }
@@ -195,7 +195,7 @@ export const usePostStore = defineStore('post', () => {
       return post
     } catch (err: any) {
       error.value = err.message ?? 'Error while updating post!'
-      handleApiError(err.message ?? 'Error while updating post!')
+      handleApiError(err)
     }
   }
 

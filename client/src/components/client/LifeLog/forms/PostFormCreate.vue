@@ -162,18 +162,19 @@ const createPost = async (asDraft: boolean) => {
   submitMode.value = asDraft ? 'draft' : 'publish'
   model.value.is_draft = asDraft
   const { files, galleryRefs } = splitPendingAttachments(pendingAttachments.value)
-  const submission = postStore.createPost(model.value, files, galleryRefs)
-
-  clearModel()
-  pendingAttachments.value = []
-  attachedTask.value = null
-  attachedAlbum.value = null
-  attachedNote.value = null
-  resetAvailableTags()
-  emit('success')
 
   try {
-    await submission
+    await postStore.createPost(model.value, files, galleryRefs)
+
+    clearModel()
+    pendingAttachments.value = []
+    attachedTask.value = null
+    attachedAlbum.value = null
+    attachedNote.value = null
+    resetAvailableTags()
+    emit('success')
+  } catch {
+    // Ошибка уже показана в store; форму и модалку оставляем как есть
   } finally {
     isSubmitting.value = false
     submitMode.value = null

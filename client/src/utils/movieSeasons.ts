@@ -1,5 +1,22 @@
 import { IMovieEpisode, IMovieSeason } from 'src/types/Movie'
 
+export function findFirstUnwatchedEpisode (
+  seasons: IMovieSeason[]
+): { season: IMovieSeason, episode: IMovieEpisode } | null {
+  const sortedSeasons = [...seasons].sort((left, right) => left.number - right.number)
+
+  for (const season of sortedSeasons) {
+    const episodes = [...season.episodes].sort((left, right) => left.number - right.number)
+    const episode = episodes.find(item => !item.is_watched)
+
+    if (episode) {
+      return { season, episode }
+    }
+  }
+
+  return null
+}
+
 export function seasonWatchedCount(season: IMovieSeason): number {
   return season.episodes.filter(episode => episode.is_watched).length
 }

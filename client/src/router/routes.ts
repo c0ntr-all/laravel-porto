@@ -28,6 +28,16 @@ const routes: RouteRecordRaw[] = [{
     name: 'lifelog',
     alias: '/lifelog'
   }, {
+    path: '/finance',
+    component: () => import('pages/client/Finance/FinancePage.vue'),
+    meta: {
+      title: 'Финансы',
+      icon: 'account_balance_wallet',
+      menu: true
+    },
+    name: 'finance',
+    alias: '/finance'
+  }, {
     path: '/notes',
     component: () => import('layouts/PageLayout.vue'),
     meta: {

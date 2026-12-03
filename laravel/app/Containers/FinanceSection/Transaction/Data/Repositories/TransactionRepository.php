@@ -8,7 +8,6 @@ use App\Containers\FinanceSection\Transaction\Data\DTO\CreateTransactionDto;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
 use App\Ship\Parents\QueryBuilder\QueryBuilder;
 use Illuminate\Pagination\CursorPaginator;
-use Spatie\LaravelData\Optional;
 use Spatie\QueryBuilder\AllowedFilter;
 
 class TransactionRepository
@@ -16,12 +15,37 @@ class TransactionRepository
     public function list(int $userId, int $perPage): CursorPaginator
     {
         return QueryBuilder::for(
-            Transaction::query()->forUser($userId),
+            Transaction::query()
+                ->forUser($userId)
+                ->with(['counterparty', 'operationType']),
         )
             ->allowedFilters([
                 AllowedFilter::exact('direction'),
-                AllowedFilter::exact('operation_type'),
-                AllowedFilter::partial('counterparty'),
+                AllowedFilter::exact('operation_type_id'),
+                AllowedFilter::exact('counterparty_id'),
+                AllowedFilter::callback('operation_type', function ($query, mixed $value): void {
+                    if (! is_string($value) || $value === '') {
+                        return;
+                    }
+
+                    $like = $this->like($value);
+                    $query->whereHas('operationType', function ($relation) use ($value, $like): void {
+                        $relation->where(function ($inner) use ($value, $like): void {
+                            $inner->where('key', $value)
+                                ->orWhere('name', 'like', $like);
+                        });
+                    });
+                }),
+                AllowedFilter::callback('counterparty', function ($query, mixed $value): void {
+                    if (! is_string($value) || $value === '') {
+                        return;
+                    }
+
+                    $like = $this->like($value);
+                    $query->whereHas('counterparty', function ($relation) use ($like): void {
+                        $relation->where('name', 'like', $like);
+                    });
+                }),
                 AllowedFilter::callback('occurred_on_from', function ($query, mixed $value): void {
                     if (is_string($value) && $value !== '') {
                         $query->whereDate('occurred_on', '>=', $value);
@@ -40,28 +64,17 @@ class TransactionRepository
 
     public function create(CreateTransactionDto $dto): Transaction
     {
-        return Transaction::query()->create([
+        $transaction = Transaction::query()->create([
             'user_id' => $dto->user_id,
             'amount' => $this->normalizeAmount($dto->amount),
             'direction' => $dto->direction,
-            'counterparty' => $dto->counterparty,
-            'operation_type' => $dto->operation_type,
+            'counterparty_id' => $dto->counterparty_id,
+            'operation_type_id' => $dto->operation_type_id,
             'occurred_on' => $dto->occurred_on,
             'occurred_time' => $dto->occurred_time,
         ]);
-    }
 
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
-    public function update(Transaction $transaction, array $attributes): Transaction
-    {
-        if ($attributes !== []) {
-            $transaction->fill($attributes);
-            $transaction->save();
-        }
-
-        return $transaction->refresh();
+        return $transaction->load(['counterparty', 'operationType']);
     }
 
     public function delete(Transaction $transaction): bool
@@ -69,36 +82,13 @@ class TransactionRepository
         return (bool) $transaction->delete();
     }
 
-    /**
-     * @param  object{
-     *     amount: mixed,
-     *     direction: mixed,
-     *     counterparty: mixed,
-     *     operation_type: mixed,
-     *     occurred_on: mixed,
-     *     occurred_time: mixed
-     * }  $dto
-     * @return array<string, mixed>
-     */
-    public function attributesFromUpdateDto(object $dto): array
-    {
-        $attributes = [];
-
-        foreach (['amount', 'direction', 'counterparty', 'operation_type', 'occurred_on', 'occurred_time'] as $field) {
-            if (! ($dto->{$field} instanceof Optional)) {
-                $attributes[$field] = $dto->{$field};
-            }
-        }
-
-        if (array_key_exists('amount', $attributes)) {
-            $attributes['amount'] = $this->normalizeAmount($attributes['amount']);
-        }
-
-        return $attributes;
-    }
-
     private function normalizeAmount(string|float|int $amount): string
     {
         return number_format((float) $amount, 2, '.', '');
+    }
+
+    private function like(string $value): string
+    {
+        return '%'.addcslashes($value, '%_\\').'%';
     }
 }

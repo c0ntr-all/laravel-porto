@@ -6,28 +6,32 @@ namespace App\Containers\FinanceSection\Transaction\Models;
 
 use App\Containers\AppSection\User\Models\Traits\HasUser;
 use App\Containers\AppSection\User\Models\User;
+use App\Containers\FinanceSection\Counterparty\Models\Counterparty;
+use App\Containers\FinanceSection\OperationType\Models\OperationType;
 use App\Containers\FinanceSection\Transaction\Enums\TransactionDirectionEnum;
-use App\Containers\FinanceSection\Transaction\Enums\TransactionOperationTypeEnum;
 use App\Ship\Enums\ContainerAliasEnum;
 use App\Ship\Models\ActivityLoggableModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int $operation_type_id
+ * @property int $counterparty_id
  * @property int $user_id
  * @property string $amount
  * @property TransactionDirectionEnum $direction
- * @property string $counterparty
- * @property TransactionOperationTypeEnum $operation_type
  * @property Carbon $occurred_on
  * @property string|null $occurred_time
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read User $user
+ * @property-read Counterparty $counterparty
+ * @property-read OperationType $operationType
  *
  * @mixin \Eloquent
  */
@@ -36,8 +40,6 @@ class Transaction extends ActivityLoggableModel
     use HasFactory,
         HasUser,
         SoftDeletes;
-
-    public const COUNTERPARTY_MAX_LENGTH = 255;
 
     public const DATE_FORMAT = 'Y-m-d';
 
@@ -51,20 +53,31 @@ class Transaction extends ActivityLoggableModel
 
     protected $fillable = [
         'user_id',
+        'operation_type_id',
+        'counterparty_id',
         'amount',
         'direction',
-        'counterparty',
-        'operation_type',
         'occurred_on',
         'occurred_time',
     ];
 
     protected $casts = [
+        'operation_type_id' => 'integer',
+        'counterparty_id' => 'integer',
         'amount' => 'decimal:2',
         'direction' => TransactionDirectionEnum::class,
-        'operation_type' => TransactionOperationTypeEnum::class,
         'occurred_on' => 'date:'.self::DATE_FORMAT,
     ];
+
+    public function counterparty(): BelongsTo
+    {
+        return $this->belongsTo(Counterparty::class);
+    }
+
+    public function operationType(): BelongsTo
+    {
+        return $this->belongsTo(OperationType::class);
+    }
 
     public function resolveRouteBinding($value, $field = null)
     {

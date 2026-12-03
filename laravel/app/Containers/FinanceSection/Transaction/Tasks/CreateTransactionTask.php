@@ -17,8 +17,6 @@ class CreateTransactionTask extends ParentTask
 
     public function run(CreateTransactionDto $dto): Transaction
     {
-        $dto->counterparty = trim($dto->counterparty);
-
         return $this->transactionRepository->create($dto);
     }
 }

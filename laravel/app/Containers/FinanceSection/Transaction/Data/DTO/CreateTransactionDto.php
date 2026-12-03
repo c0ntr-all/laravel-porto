@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Containers\FinanceSection\Transaction\Data\DTO;
 
 use App\Containers\FinanceSection\Transaction\Enums\TransactionDirectionEnum;
-use App\Containers\FinanceSection\Transaction\Enums\TransactionOperationTypeEnum;
 use App\Ship\Parents\DTO\Data;
 
 class CreateTransactionDto extends Data
@@ -16,9 +15,9 @@ class CreateTransactionDto extends Data
 
     public TransactionDirectionEnum $direction;
 
-    public string $counterparty;
+    public int $counterparty_id;
 
-    public TransactionOperationTypeEnum $operation_type;
+    public int $operation_type_id;
 
     public string $occurred_on;
 

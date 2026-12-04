@@ -5,7 +5,8 @@ namespace App\Containers\MusicSection\Upload\Support;
 /**
  * Pulls collaboration/production credits out of a track title.
  *
- * Only fragments that start with a known credit lead-in are removed.
+ * Only a bracket group at the end of the title is considered, then the one before it.
+ * A fragment is a credit when it starts with a known lead-in, or when it contains Remix / Rmx.
  * Artistic parentheticals stay in the title: (Acoustic), (Live), (It Happened One Night).
  * Feat/ft names are kept as credit text only — they are not turned into featured artists.
  */
@@ -18,7 +19,12 @@ final class TrackTitleCreditsParser
 
     public const INNER_PATTERN = '/^'.self::LEAD_IN.'\b.*$/iu';
 
-    public const BRACKET_PATTERN = '/\[([^\[\]]+)\]|\(([^()]+)\)/u';
+    public const REMIX_PATTERN = '/\b(?:remix|rmx)\b/iu';
+
+    public function __construct(
+        private readonly TrailingBracketReader $trailingBrackets = new TrailingBracketReader(),
+    ) {
+    }
 
     /**
      * @return array{name: string, credits: string|null, featured_artists: list<string>}
@@ -28,25 +34,17 @@ final class TrackTitleCreditsParser
         $name = trim($title);
         $credits = [];
 
-        if ($name === '' || preg_match_all(self::BRACKET_PATTERN, $name, $matches, PREG_SET_ORDER) === 0) {
-            return [
-                'name' => $name,
-                'credits' => null,
-                'featured_artists' => [],
-            ];
-        }
-
-        foreach ($matches as $match) {
-            $inner = trim(($match[1] ?? '') !== '' ? $match[1] : ($match[2] ?? ''));
+        while (($trailing = $this->trailingBrackets->match($name)) !== null) {
+            $inner = $trailing['inner'];
             if ($inner === '' || !$this->isCredit($inner)) {
-                continue;
+                break;
             }
 
-            $credits[] = $inner;
-            $name = str_replace($match[0], '', $name);
+            array_unshift($credits, $inner);
+            $name = $trailing['rest'];
         }
 
-        $cleaned = trim(preg_replace('/\s+/', ' ', $name) ?? '');
+        $cleaned = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
         if ($cleaned === '') {
             $cleaned = trim($title);
             $credits = [];
@@ -65,6 +63,9 @@ final class TrackTitleCreditsParser
 
     public function isCredit(string $inner): bool
     {
-        return preg_match(self::INNER_PATTERN, trim($inner)) === 1;
+        $inner = trim($inner);
+
+        return preg_match(self::INNER_PATTERN, $inner) === 1
+            || preg_match(self::REMIX_PATTERN, $inner) === 1;
     }
 }

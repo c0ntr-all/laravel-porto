@@ -5,6 +5,7 @@ namespace App\Containers\MusicSection\Upload\Tasks;
 use App\Containers\MusicSection\Album\Models\AlbumType;
 use App\Containers\MusicSection\Upload\Data\DTO\ParsedTrackDto;
 use App\Containers\MusicSection\Upload\Support\FeaturedArtistParser;
+use App\Containers\MusicSection\Upload\Support\MusicNameFormatter;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +16,7 @@ class BuildLibraryTreeTask extends ParentTask
         private readonly ParseAlbumTitleTask $parseAlbumTitleTask,
         private readonly ParseTrackTitleTask $parseTrackTitleTask,
         private readonly FeaturedArtistParser $featuredArtistParser,
+        private readonly MusicNameFormatter $nameFormatter,
     ) {
     }
 
@@ -23,6 +25,7 @@ class BuildLibraryTreeTask extends ParentTask
      */
     public function run(array $tracks, string $artistName, string $artistWindowsPath): array
     {
+        $artistName = $this->nameFormatter->titleCase($artistName);
         $albumTypes = Cache::get('album_types');
         if (!$albumTypes instanceof Enumerable || $albumTypes->isEmpty()) {
             $albumTypes = AlbumType::all();
@@ -178,10 +181,13 @@ class BuildLibraryTreeTask extends ParentTask
 
         $track->album_type_id = $albumParsed['album_type_id'];
         $track->album_version = $albumParsed['edition'];
-        $track->original_album = $albumParsed['original_album'];
-        $track->album = $albumParsed['name'];
+        $track->original_album = $albumParsed['original_album'] !== null
+            ? $this->nameFormatter->titleCase($albumParsed['original_album'])
+            : null;
+        $track->album = $this->nameFormatter->titleCase($albumParsed['name']);
         $track->title = $titleParsed['name'];
-        $track->artist = $artistParsed['name'] !== '' ? $artistParsed['name'] : $track->artist;
+        $artistName = $artistParsed['name'] !== '' ? $artistParsed['name'] : $track->artist;
+        $track->artist = $this->nameFormatter->titleCase($artistName);
         $track->credits = $this->mergeCredits($titleParsed['credits'], $artistParsed['featured_artists']);
         $track->featured_artists = $this->uniqueFeaturedNames(
             $artistParsed['featured_artists'],
@@ -232,7 +238,7 @@ class BuildLibraryTreeTask extends ParentTask
         $unique = [];
 
         foreach ($names as $name) {
-            $name = trim($name);
+            $name = $this->nameFormatter->titleCase($name);
             if ($name === '' || strcasecmp($name, $primaryArtist) === 0) {
                 continue;
             }

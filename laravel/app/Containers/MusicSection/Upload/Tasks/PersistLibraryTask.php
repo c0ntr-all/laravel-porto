@@ -271,12 +271,23 @@ class PersistLibraryTask extends ParentTask
                 'path' => $path,
             ]));
             $counters['artists_created']++;
-        } elseif ($isFolderArtist && ($artist->path !== $folderPath || $artist->name !== $name)) {
-            $artist = $this->updateArtistTask->run($artist, UpdateArtistDto::from([
-                'user_id' => $userId,
-                'name' => $name,
-                'path' => $folderPath,
-            ]));
+        } else {
+            $updates = ['user_id' => $userId];
+            $shouldUpdate = false;
+
+            if ($artist->name !== $name) {
+                $updates['name'] = $name;
+                $shouldUpdate = true;
+            }
+
+            if ($isFolderArtist && $artist->path !== $folderPath) {
+                $updates['path'] = $folderPath;
+                $shouldUpdate = true;
+            }
+
+            if ($shouldUpdate) {
+                $artist = $this->updateArtistTask->run($artist, UpdateArtistDto::from($updates));
+            }
         }
 
         $assignCover = $cover && is_file($cover) && empty($artist->image) && $isFolderArtist;
@@ -383,7 +394,7 @@ class PersistLibraryTask extends ParentTask
         $artist->albums()
             ->where('id', '!=', $root->id)
             ->whereNull('parent_id')
-            ->where('name', $root->name)
+            ->whereRaw('LOWER(music_albums.name) = ?', [mb_strtolower($root->name)])
             ->where('album_type_id', $root->album_type_id)
             ->whereNotNull('edition')
             ->where('edition', '!=', '')

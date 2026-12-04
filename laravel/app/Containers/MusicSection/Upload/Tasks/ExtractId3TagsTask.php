@@ -4,6 +4,7 @@ namespace App\Containers\MusicSection\Upload\Tasks;
 
 use App\Containers\MusicSection\Upload\Data\DTO\ParsedTrackDto;
 use App\Containers\MusicSection\Upload\Helpers\PathHelper;
+use App\Containers\MusicSection\Upload\Support\DiscNumberParser;
 use App\Containers\MusicSection\Upload\Support\Id3Reader;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 use Throwable;
@@ -13,6 +14,7 @@ class ExtractId3TagsTask extends ParentTask
     public function __construct(
         private readonly Id3Reader $id3Reader,
         private readonly FindAlbumCoverTask $findAlbumCoverTask,
+        private readonly DiscNumberParser $discNumberParser,
     ) {
     }
 
@@ -71,14 +73,14 @@ class ExtractId3TagsTask extends ParentTask
 
     private function extractDiscNumber(array $comments): ?int
     {
-        $raw = $this->first($comments['partofaset'] ?? $comments['discnumber'] ?? $comments['disc_number'] ?? []);
-        if ($raw === null) {
-            return null;
+        foreach (['part_of_a_set', 'partofaset', 'discnumber', 'disc_number', 'disc'] as $key) {
+            $number = $this->discNumberParser->parse($this->first($comments[$key] ?? null));
+            if ($number !== null) {
+                return $number;
+            }
         }
 
-        $number = $this->extractNumber($raw);
-
-        return $number > 0 ? $number : null;
+        return null;
     }
 
     private function extractNumber(?string $value): int

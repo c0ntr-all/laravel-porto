@@ -34,8 +34,16 @@ class ParseTrackTitleTaskTest extends TestCase
             $parser->parse('Happiness Is A Warm Gun (It Happened One Night)'),
         );
         $this->assertSame(
-            ['name' => 'Song (Club Remix)', 'credits' => null, 'featured_artists' => []],
+            ['name' => 'Song', 'credits' => 'Club Remix', 'featured_artists' => []],
             $parser->parse('Song (Club Remix)'),
+        );
+        $this->assertSame(
+            ['name' => 'Song', 'credits' => 'RMX', 'featured_artists' => []],
+            $parser->parse('Song (RMX)'),
+        );
+        $this->assertSame(
+            ['name' => 'Song (Remix) Live', 'credits' => null, 'featured_artists' => []],
+            $parser->parse('Song (Remix) Live'),
         );
         $this->assertFalse($parser->isCredit('Radio Edit'));
         $this->assertFalse($parser->isCredit('Part II'));
@@ -48,6 +56,9 @@ class ParseTrackTitleTaskTest extends TestCase
         $this->assertTrue($parser->isCredit('featuring Guest'));
         $this->assertFalse($parser->isCredit('Instrumental'));
         $this->assertFalse($parser->isCredit('Deluxe Edition'));
+        $this->assertTrue($parser->isCredit('Club Remix'));
+        $this->assertTrue($parser->isCredit('RMX'));
+        $this->assertFalse($parser->isCredit('Remixes'));
     }
 
     public function test_it_does_not_empty_the_title_when_everything_would_be_stripped(): void

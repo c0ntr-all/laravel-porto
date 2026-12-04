@@ -66,7 +66,9 @@ class ArtistRepository
 
     public function findByName(string $name): ?Artist
     {
-        return Artist::query()->where('name', $name)->first();
+        return Artist::query()
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->first();
     }
 
     public function create(CreateArtistDto $dto): Artist

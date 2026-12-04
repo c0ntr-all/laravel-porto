@@ -4,6 +4,7 @@ namespace App\Containers\MusicSection\Upload\Tasks;
 
 use App\Containers\MusicSection\Album\Models\AlbumType;
 use App\Containers\MusicSection\Upload\Support\DiscMarkerParser;
+use App\Containers\MusicSection\Upload\Support\TrailingBracketReader;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -17,6 +18,7 @@ class ParseAlbumTitleTask extends ParentTask
 
     public function __construct(
         private readonly DiscMarkerParser $discMarkerParser,
+        private readonly TrailingBracketReader $trailingBrackets,
     ) {
     }
 
@@ -38,36 +40,34 @@ class ParseAlbumTitleTask extends ParentTask
         $albumTypeId = 1;
         $discNumber = null;
 
-        if ($name !== '' && preg_match_all('/\(([^)]+)\)|\[([^\[\]]+)\]/', $name, $matches, PREG_SET_ORDER) > 0) {
-            foreach ($matches as $match) {
-                $attribute = trim(($match[1] ?? '') !== '' ? $match[1] : ($match[2] ?? ''));
-                if ($attribute === '') {
-                    continue;
-                }
-
-                $lower = mb_strtolower($attribute);
-                $matchedType = $this->matchAlbumType($albumTypes, $lower);
-
-                if ($matchedType !== null) {
-                    $albumTypeId = (int) $matchedType->id;
-                    $name = str_replace($match[0], '', $name);
-                    continue;
-                }
-
-                $fromDisc = $this->discMarkerParser->matchInner($attribute);
-                if ($fromDisc !== null) {
-                    $discNumber = $fromDisc;
-                    $name = str_replace($match[0], '', $name);
-                    continue;
-                }
-
-                if ($this->isNoise($lower)) {
-                    continue;
-                }
-
-                $editionParts[] = $attribute;
-                $name = str_replace($match[0], '', $name);
+        while (($trailing = $this->trailingBrackets->match($name)) !== null) {
+            $attribute = $trailing['inner'];
+            if ($attribute === '') {
+                break;
             }
+
+            $lower = mb_strtolower($attribute);
+            $matchedType = $this->matchAlbumType($albumTypes, $lower);
+
+            if ($matchedType !== null) {
+                $albumTypeId = (int) $matchedType->id;
+                $name = $trailing['rest'];
+                continue;
+            }
+
+            $fromDisc = $this->discMarkerParser->matchInner($attribute);
+            if ($fromDisc !== null) {
+                $discNumber = $fromDisc;
+                $name = $trailing['rest'];
+                continue;
+            }
+
+            if ($this->isNoise($lower)) {
+                break;
+            }
+
+            array_unshift($editionParts, $attribute);
+            $name = $trailing['rest'];
         }
 
         $trailing = $this->discMarkerParser->stripTrailing($name);

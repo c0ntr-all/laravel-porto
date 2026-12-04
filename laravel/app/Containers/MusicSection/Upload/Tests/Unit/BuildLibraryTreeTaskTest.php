@@ -248,4 +248,30 @@ class BuildLibraryTreeTaskTest extends TestCase
         $this->assertSame(['Rihanna'], $track->featured_artists);
         $this->assertSame(['Drake'], $tree['albums'][0]['artists']);
     }
+
+    public function test_it_stores_artist_and_album_names_in_title_case(): void
+    {
+        $tracks = [
+            ParsedTrackDto::from([
+                'linux_path' => '/tmp/01.mp3',
+                'windows_path' => 'F:\\Music\\the beatles\\abbey road\\01.mp3',
+                'title' => 'Come Together',
+                'album' => 'abbey road',
+                'artist' => 'the beatles',
+                'year' => '1969',
+                'date' => '1969-01-01',
+                'album_windows_path' => 'F:\\Music\\the beatles\\abbey road',
+            ]),
+        ];
+
+        $tree = app(BuildLibraryTreeTask::class)->run(
+            $tracks,
+            'the beatles',
+            'F:\\Music\\the beatles',
+        );
+
+        $this->assertSame('The Beatles', $tree['name']);
+        $this->assertSame('Abbey Road', $tree['albums'][0]['name']);
+        $this->assertSame('The Beatles', $tree['albums'][0]['tracks'][0]->artist);
+    }
 }

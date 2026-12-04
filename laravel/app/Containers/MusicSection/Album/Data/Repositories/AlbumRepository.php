@@ -69,7 +69,7 @@ class AlbumRepository
             ->where(function (Builder $query): void {
                 $query->whereNull('edition')->orWhere('edition', '');
             })
-            ->where('name', $name);
+            ->whereRaw('LOWER(music_albums.name) = ?', [mb_strtolower($name)]);
 
         if ($albumTypeId !== null) {
             $query->where('album_type_id', $albumTypeId);
@@ -107,7 +107,7 @@ class AlbumRepository
     public function findCanonical(Artist $artist, string $name, int $albumTypeId, ?string $edition = null): ?Album
     {
         $query = $artist->albums()
-            ->where('name', $name)
+            ->whereRaw('LOWER(music_albums.name) = ?', [mb_strtolower($name)])
             ->where('album_type_id', $albumTypeId);
 
         if ($edition === null || $edition === '') {

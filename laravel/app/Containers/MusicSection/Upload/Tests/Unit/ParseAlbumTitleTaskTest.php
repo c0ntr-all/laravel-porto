@@ -69,6 +69,23 @@ class ParseAlbumTitleTaskTest extends TestCase
         $this->assertSame(6, $parsed['album_type_id']);
     }
 
+    public function test_it_keeps_brackets_that_are_not_at_the_end(): void
+    {
+        $parsed = $this->parse('[m]other');
+
+        $this->assertSame('[m]other', $parsed['name']);
+        $this->assertNull($parsed['edition']);
+        $this->assertNull($parsed['disc_number']);
+    }
+
+    public function test_it_still_reads_a_trailing_edition_after_an_inner_bracket(): void
+    {
+        $parsed = $this->parse('[m]other (Limited Edition)');
+
+        $this->assertSame('[m]other', $parsed['name']);
+        $this->assertSame('Limited Edition', $parsed['edition']);
+    }
+
     public function test_it_matches_type_names_with_spaces(): void
     {
         $parsed = $this->parse('Single Track (Maxi Single)');

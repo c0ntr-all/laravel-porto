@@ -8,11 +8,12 @@ export interface IHistoryDayGroup {
 }
 
 function historyDayKey (createdAt: string | null): string {
-  if (!createdAt) {
+  const dateValue = parseHistoryDate(createdAt)
+  if (!dateValue) {
     return ''
   }
 
-  return createdAt.trim().slice(0, 10)
+  return date.formatDate(dateValue, 'YYYY-MM-DD')
 }
 
 export function formatHistoryDayLabel (dayKey: string): string {
@@ -46,21 +47,37 @@ export function formatHistoryDayLabel (dayKey: string): string {
 }
 
 export function formatHistoryTime (createdAt: string | null): string {
-  if (!createdAt) {
+  const parsed = parseHistoryDate(createdAt)
+  if (!parsed) {
     return ''
   }
 
-  const trimmed = createdAt.trim()
-  const parsed = date.extractDate(trimmed, 'YYYY-MM-DD HH:mm:ss') ||
-    date.extractDate(trimmed, 'YYYY-MM-DD HH:mm') ||
-    date.extractDate(trimmed, 'YYYY-MM-DDTHH:mm:ss')
+  return date.formatDate(parsed, 'HH:mm')
+}
 
-  if (!parsed || Number.isNaN(parsed.getTime())) {
-    const match = trimmed.match(/(\d{1,2}):(\d{2})/)
-    return match ? `${match[1].padStart(2, '0')}:${match[2]}` : ''
+function parseHistoryDate (createdAt: string | null): Date | null {
+  if (!createdAt) {
+    return null
   }
 
-  return date.formatDate(parsed, 'HH:mm')
+  const trimmed = createdAt.trim()
+  const utcLike = trimmed.includes('T')
+    ? trimmed.replace(' ', 'T')
+    : trimmed.replace(' ', 'T')
+  const normalized = utcLike.endsWith('Z') ? utcLike : `${utcLike}Z`
+  const parsed = new Date(normalized)
+  if (!Number.isNaN(parsed.getTime())) {
+    return new Date(parsed.getTime() + (3 * 60 * 60 * 1000))
+  }
+
+  const fallback = date.extractDate(trimmed, 'YYYY-MM-DD HH:mm:ss') ||
+    date.extractDate(trimmed, 'YYYY-MM-DD HH:mm') ||
+    date.extractDate(trimmed, 'YYYY-MM-DDTHH:mm:ss')
+  if (!fallback || Number.isNaN(fallback.getTime())) {
+    return null
+  }
+
+  return new Date(fallback.getTime() + (3 * 60 * 60 * 1000))
 }
 
 export function groupHistoryByDay (items: IHistoryItem[]): IHistoryDayGroup[] {

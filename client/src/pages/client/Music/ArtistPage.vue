@@ -14,7 +14,12 @@
     <div class="artist-head q-mb-lg">
       <div class="artist-head__left">
         <div class="artist-head__image">
-          <a :href="artist.image"><img :src="artist.image" :alt="artist.name"></a>
+          <a :href="artist.image" @click.prevent="showImage = true">
+            <img :src="artist.image" :alt="artist.name">
+          </a>
+          <q-dialog v-model="showImage">
+            <img :src="artist.image" :alt="artist.name">
+          </q-dialog>
         </div>
       </div>
       <div class="artist-head__right">
@@ -111,7 +116,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useMusicCatalogStore } from 'src/stores/modules/musicCatalogStore'
@@ -129,6 +134,7 @@ const props = defineProps<{
 const route = useRoute()
 const catalog = useMusicCatalogStore()
 const { artist } = storeToRefs(catalog)
+const showImage = ref(false)
 
 const tab = computed({
   get: () => {

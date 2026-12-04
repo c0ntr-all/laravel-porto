@@ -68,6 +68,10 @@ class UpdateAlbumAction extends BaseAction
 
             $album = $this->updateAlbumTask->run($album, $dto);
 
+            if ($dto->image !== null && array_key_exists('image_file', $requestData)) {
+                $album->tracks()->update(['image' => $dto->image]);
+            }
+
             if (array_key_exists('artist_ids', $requestData)) {
                 $this->syncArtistsForAlbumTask->run($album, $requestData['artist_ids']);
             }

@@ -4,8 +4,7 @@ import { artistApi } from 'src/api/requests/artistApi'
 import { trackApi } from 'src/api/requests/trackApi'
 import { mapArtistResponse, mapArtistsResponse } from 'src/api/mappers/Music/artist.mapper'
 import { mapTracksResponse } from 'src/api/mappers/Music/track.mapper'
-import { extractCursorFromLink, handleApiError } from 'src/utils/jsonapi'
-import { mergeById } from 'src/utils/collection'
+import { handleApiError } from 'src/utils/jsonapi'
 import { createListRequest, mergeCursorPage, withListRequest } from 'src/utils/listRequest'
 import { IArtist, ITrack } from 'src/types'
 
@@ -15,6 +14,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
   const artist = ref<IArtist | null>(null)
   const artistTracks = ref<ITrack[]>([])
   const artistTracksCursor = ref<string | null>(null)
+  const artistTracksHasMore = ref(false)
   const isArtistLoading = ref(false)
   const isArtistTracksLoading = ref(false)
   const isArtistTracksLoadingMore = ref(false)
@@ -55,6 +55,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
       artist.value = null
       artistTracks.value = []
       artistTracksCursor.value = null
+      artistTracksHasMore.value = false
     }
 
     isArtistLoading.value = true
@@ -115,6 +116,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
         isArtistTracksLoadingMore.value = false
         artistTracks.value = []
         artistTracksCursor.value = null
+        artistTracksHasMore.value = false
       },
       onSettle: () => {
         isArtistTracksLoading.value = false
@@ -133,10 +135,15 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
           return
         }
 
-        const mapped = mapTracksResponse(response, options?.fallbackArtist ?? artist.value?.name ?? '')
-
-        artistTracks.value = append ? mergeById(artistTracks.value, mapped) : mapped
-        artistTracksCursor.value = extractCursorFromLink(response.links?.next)
+        const page = mergeCursorPage(
+          artistTracks.value,
+          mapTracksResponse(response, options?.fallbackArtist ?? artist.value?.name ?? ''),
+          response,
+          append
+        )
+        artistTracks.value = page.items
+        artistTracksCursor.value = page.cursor
+        artistTracksHasMore.value = page.hasMore
       } catch (error) {
         if (!isCurrent()) {
           return
@@ -303,6 +310,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
     artist,
     artistTracks,
     artistTracksCursor,
+    artistTracksHasMore,
     isArtistLoading,
     isArtistTracksLoading,
     isArtistTracksLoadingMore,

@@ -174,7 +174,7 @@ const routes: RouteRecordRaw[] = [{
     }, {
       path: 'tracks/:id',
       name: 'music-track',
-      component: () => import('pages/client/Music/TrackDialogPage.vue'),
+      component: () => import('pages/client/Music/TrackPage.vue'),
       props: true,
       meta: {
         hidePageTitle: true

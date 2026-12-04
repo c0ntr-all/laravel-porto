@@ -39,7 +39,7 @@
           <div class="music-track__title">
             <router-link
               class="music-track__name music-track__name-link"
-              :to="{ name: 'music-track', params: { id: track.id } }"
+              :to="trackDialogTo"
               @click.stop
             >
               <MusicTrackName :name="track.name" :credits="track.credits" />
@@ -118,12 +118,6 @@
               {{ inPlaylist ? 'Already in playlist' : 'Add to playlist' }}
             </q-tooltip>
           </q-btn>
-          <MusicFixNoteButton
-            compact
-            kind="tracks"
-            :entity-id="track.id"
-            :note="track.fix_note"
-          />
           <q-btn
             v-if="canDeleteFromPlaylist"
             class="music-track__action"
@@ -221,13 +215,13 @@
 </template>
 <script lang="ts" setup>
 import { ref, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
 import { getIncluded, handleApiError, handleApiSuccess } from 'src/utils/jsonapi'
 import { api } from 'src/boot/axios'
 import { ITrack } from 'src/types'
 import { formatTrackArtist, listTrackArtists } from 'src/api/mappers/Music/track.mapper'
 import MusicTrackName from 'src/components/client/Music/MusicTrackName.vue'
-import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'
 import AppSlider from 'src/components/default/AppSlider.vue'
 
 interface PlaylistTrack {
@@ -295,7 +289,22 @@ const props = withDefaults(defineProps<{
 }>(), {
   showTags: false
 })
+const route = useRoute()
 const musicPlayer = useMusicPlayer()
+const trackDialogTo = computed(() => {
+  if (route.name === 'music-track') {
+    return { name: 'music-track', params: { id: props.track.id } }
+  }
+
+  return {
+    name: route.name ?? 'music-tracks',
+    params: route.params,
+    query: {
+      ...route.query,
+      track: props.track.id
+    }
+  }
+})
 const isCurrent = computed(() => musicPlayer.isCurrentTrack(props.track.id))
 const isPlaying = computed(() => isCurrent.value && musicPlayer.isPlaying)
 const trackArtists = computed(() => listTrackArtists(props.track))

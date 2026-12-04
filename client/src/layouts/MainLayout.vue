@@ -90,6 +90,8 @@
         <router-view />
       </q-page>
     </q-page-container>
+
+    <MusicTrackDialog />
   </q-layout>
 </template>
 
@@ -103,6 +105,7 @@ import { useSidebarMenu, type SidebarMenuItem } from 'src/composables/useSidebar
 import AppMusicPlayer from 'src/components/default/AppMusicPlayer.vue'
 import AppUserMenu from 'src/components/default/AppUserMenu.vue'
 import AppNotificationsBell from 'src/components/default/AppNotificationsBell.vue'
+import MusicTrackDialog from 'src/components/client/Music/MusicTrackDialog.vue'
 
 defineOptions({
   name: 'MainLayout'

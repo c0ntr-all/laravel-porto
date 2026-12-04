@@ -26,18 +26,20 @@
         </div>
 
         <div
-          v-if="typeOptions.length > 1"
+          v-if="typeOptions.length"
           class="artist-albums__filters q-mb-md"
         >
-          <q-btn-toggle
-            v-model="selectedTypeId"
-            unelevated
+          <q-select
+            v-model="selectedTypeIds"
+            multiple
             dense
-            no-caps
-            toggle-color="primary"
-            color="grey-2"
-            text-color="primary"
+            outlined
+            emit-value
+            map-options
+            clearable
+            use-chips
             :options="typeOptions"
+            label="Типы альбомов"
           />
         </div>
 
@@ -91,8 +93,6 @@ import MusicAlbumRow from 'src/components/client/Music/MusicAlbumRow.vue'
 import ArtistTabAlbumsSkeleton from 'src/components/client/Music/MusicArtistTabAlbumsSkeleton.vue'
 import { IAlbum, IAlbumType } from 'src/types'
 
-const ALL_TYPES = 'all'
-
 const props = defineProps<{
   artistId: string
 }>()
@@ -100,7 +100,7 @@ const props = defineProps<{
 const { viewMode } = useAlbumsViewMode()
 const loading = ref(true)
 const albums = ref<IAlbum[]>([])
-const selectedTypeId = ref<string>(ALL_TYPES)
+const selectedTypeIds = ref<string[]>([])
 
 const viewModeOptions = [
   { value: AlbumsViewModeEnum.BLOCKS, slot: 'blocks' },
@@ -127,25 +127,23 @@ const typeOptions = computed(() => {
       value: type.id
     }))
 
-  if (!options.length) {
-    return []
-  }
-
-  return [
-    { label: 'Все', value: ALL_TYPES },
-    ...options
-  ]
+  return options
 })
 
 const resultsEl = ref<HTMLElement | null>(null)
 let resultsAnimation: Animation | null = null
 
 const filteredAlbums = computed(() => {
-  if (selectedTypeId.value === ALL_TYPES) {
+  if (!selectedTypeIds.value.length) {
     return albums.value
   }
 
-  return albums.value.filter(album => album.album_type?.id === selectedTypeId.value)
+  const selected = new Set(selectedTypeIds.value)
+
+  return albums.value.filter(album => {
+    const typeId = album.album_type?.id
+    return Boolean(typeId && selected.has(typeId))
+  })
 })
 
 const getAlbums = async (id: string): Promise<void> => {
@@ -154,7 +152,7 @@ const getAlbums = async (id: string): Promise<void> => {
   try {
     const response = await artistApi.getArtistAlbums(id, { sort: '-date' })
     albums.value = mapAlbumsResponse(response)
-    selectedTypeId.value = ALL_TYPES
+    selectedTypeIds.value = []
   } catch (error) {
     handleApiError(error)
   } finally {
@@ -162,7 +160,7 @@ const getAlbums = async (id: string): Promise<void> => {
   }
 }
 
-watch(selectedTypeId, async () => {
+watch(selectedTypeIds, async () => {
   const el = resultsEl.value
   if (!el || loading.value) {
     return

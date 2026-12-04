@@ -65,7 +65,7 @@
           />
         </div>
 
-        <div v-if="catalog.artistTracksCursor" class="q-mt-md flex justify-center">
+        <div v-if="catalog.artistTracksHasMore" class="q-mt-md flex justify-center">
           <q-btn
             color="primary"
             outline

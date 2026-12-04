@@ -36,14 +36,60 @@
             :src="cover"
             :alt="track.name"
             ratio="1"
-          />
+          >
+            <div class="track-sheet__cover-overlay absolute-bottom">
+              <q-btn
+                unelevated
+                no-caps
+                color="primary"
+                :icon="isPlaying ? 'pause' : 'play_arrow'"
+                :label="isPlaying ? 'Пауза' : 'Слушать'"
+                @click="listen"
+              />
+              <div class="track-sheet__rating-wrap">
+                <q-rating
+                  :model-value="track.rate"
+                  :max="5"
+                  size="1.4em"
+                  color="amber"
+                  icon="star_border"
+                  icon-selected="star"
+                  @update:model-value="rateTrack"
+                />
+              </div>
+            </div>
+          </q-img>
           <div v-else class="track-sheet__cover-fallback">
             <q-icon name="music_note" size="64px" color="grey-5" />
+            <div class="track-sheet__cover-overlay track-sheet__cover-overlay--fallback">
+              <q-btn
+                unelevated
+                no-caps
+                color="primary"
+                :icon="isPlaying ? 'pause' : 'play_arrow'"
+                :label="isPlaying ? 'Пауза' : 'Слушать'"
+                @click="listen"
+              />
+              <div class="track-sheet__rating-wrap">
+                <q-rating
+                  :model-value="track.rate"
+                  :max="5"
+                  size="1.4em"
+                  color="amber"
+                  icon="star_border"
+                  icon-selected="star"
+                  @update:model-value="rateTrack"
+                />
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="track-sheet__body">
-          <h2 class="track-sheet__title">{{ track.name }}</h2>
+          <h2 class="track-sheet__title">
+            {{ track.name }}
+            <span v-if="track.duration" class="track-sheet__duration">· {{ track.duration }}</span>
+          </h2>
           <div v-if="track.credits" class="track-sheet__credits">{{ track.credits }}</div>
 
           <div class="track-sheet__meta">
@@ -79,27 +125,28 @@
               <div class="track-sheet__label">Прослушивания</div>
               <div class="track-sheet__value">{{ playsLabel }}</div>
             </div>
+
+            <div class="track-sheet__row">
+              <div class="track-sheet__label">Теги</div>
+              <div class="track-sheet__value">
+                <div v-if="track.tags?.length" class="track-sheet__tags">
+                  <q-chip
+                    v-for="tag in track.tags"
+                    :key="tag.id"
+                    dense
+                    outline
+                    color="primary"
+                    text-color="primary"
+                    size="sm"
+                  >
+                    {{ tag.name }}
+                  </q-chip>
+                </div>
+                <span v-else>Не указаны</span>
+              </div>
+            </div>
           </div>
 
-          <div class="track-sheet__actions">
-            <q-btn
-              unelevated
-              no-caps
-              color="primary"
-              :icon="isPlaying ? 'pause' : 'play_arrow'"
-              :label="isPlaying ? 'Пауза' : 'Слушать'"
-              @click="listen"
-            />
-            <q-rating
-              :model-value="track.rate"
-              :max="5"
-              size="1.6em"
-              color="amber"
-              icon="star_border"
-              icon-selected="star"
-              @update:model-value="rateTrack"
-            />
-          </div>
         </div>
       </template>
     </q-card>
@@ -245,7 +292,8 @@ watch(() => props.id, (id) => {
   width: min(420px, 100vw);
   height: 100%;
   max-height: 100vh;
-  border-radius: 16px 0 0 16px;
+  overflow: hidden;
+  border-radius: 0;
   background: #fff;
 
   &__close {
@@ -258,7 +306,14 @@ watch(() => props.id, (id) => {
 
   &__cover {
     flex: 0 0 auto;
+    position: relative;
+    z-index: 0;
     background: #f3f3f3;
+
+    :deep(.q-img) {
+      display: block;
+      width: 100%;
+    }
   }
 
   &__cover-fallback {
@@ -266,12 +321,39 @@ watch(() => props.id, (id) => {
     align-items: center;
     justify-content: center;
     aspect-ratio: 1;
+    position: relative;
+  }
+
+  &__cover-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0));
+  }
+
+  &__cover-overlay--fallback {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+  }
+
+  &__rating-wrap {
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.42);
   }
 
   &__body {
     display: flex;
     flex-direction: column;
     gap: 16px;
+    flex: 1 1 auto;
+    position: relative;
+    z-index: 1;
+    background: #fff;
     padding: 20px 20px 28px;
     overflow: auto;
   }
@@ -284,8 +366,14 @@ watch(() => props.id, (id) => {
   }
 
   &__credits {
-    margin-top: -8px;
+    margin-top: 0;
     color: #777;
+  }
+
+  &__duration {
+    font-weight: 500;
+    color: #777;
+    font-size: 0.95rem;
   }
 
   &__meta {
@@ -321,12 +409,10 @@ watch(() => props.id, (id) => {
     }
   }
 
-  &__actions {
+  &__tags {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-top: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   &__state {

@@ -4,6 +4,7 @@ import { normalizeArtistShort } from 'src/api/mappers/Music/artist.mapper'
 import { asRecord, asRecords } from 'src/api/mappers/Music/helpers'
 import { normalizeMusicTags } from 'src/api/mappers/Music/tag.mapper'
 import { normalizeAlbumType } from 'src/utils/albumMeta'
+import { musicDirectoryName, musicPathsEqual } from 'src/utils/musicPath'
 
 type TrackArtistSource = {
   artist?: string | null
@@ -96,6 +97,7 @@ export function normalizeTrack(
     artists,
     tags: normalizeMusicTags(raw.tags),
     artist: formatTrackArtist({ ...raw, artists }, fallbackArtist),
+    path: raw.path == null || raw.path === '' ? null : String(raw.path),
     album: albumRaw
       ? {
           id: String(albumRaw.id),
@@ -171,6 +173,17 @@ export function mapTrackWritePatch (original: ITrack, form: ITrackFormState): IT
   const nextCredits = toNullableText(form.credits)
   if (nextCredits !== (original.credits ?? null)) {
     payload.credits = nextCredits
+  }
+
+  const nextAlbumId = form.album_id == null || form.album_id === '' ? null : String(form.album_id)
+  const currentAlbumId = original.album?.id ?? null
+  if (nextAlbumId !== null && nextAlbumId !== currentAlbumId) {
+    payload.album_id = Number(nextAlbumId)
+  }
+
+  const nextFolder = form.folder.trim()
+  if (nextFolder !== '' && !musicPathsEqual(nextFolder, musicDirectoryName(original.path))) {
+    payload.folder = nextFolder
   }
 
   const currentArtistIds = (original.artists ?? []).map(artist => artist.id)

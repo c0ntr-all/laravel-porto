@@ -19,7 +19,7 @@ class UpdateRequest extends AdminRequest
             'date' => 'sometimes|nullable|date_format:Y-m-d',
             'album_type_id' => 'sometimes|nullable|integer|exists:music_album_types,id',
             'parent_id' => 'sometimes|nullable|integer|exists:music_albums,id',
-            'path' => 'sometimes|string|nullable|max:255',
+            'path' => 'sometimes|string|nullable|max:1024',
             'is_date_verified' => 'sometimes|boolean',
             'edition' => 'sometimes|string|nullable|max:255',
             'artist_ids' => 'sometimes|array|min:1',

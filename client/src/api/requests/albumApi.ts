@@ -24,6 +24,9 @@ function toFormData(payload: IAlbumWriteDto): FormData {
   if (payload.parent_id !== undefined) {
     formData.append('parent_id', payload.parent_id == null ? '' : String(payload.parent_id))
   }
+  if (payload.path !== undefined) {
+    formData.append('path', payload.path)
+  }
   payload.artist_ids?.forEach(id => {
     formData.append('artist_ids[]', String(id))
   })

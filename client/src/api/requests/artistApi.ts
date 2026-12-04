@@ -33,6 +33,7 @@ export const artistApi = {
   async updateArtist(id: string, payload: {
     name?: string
     description?: string | null
+    path?: string
     tags?: Array<string | number>
     image_file?: File | null
   }): Promise<IJsonApiResponse> {
@@ -44,6 +45,9 @@ export const artistApi = {
     }
     if (payload.description !== undefined) {
       formData.append('description', payload.description ?? '')
+    }
+    if (payload.path !== undefined) {
+      formData.append('path', payload.path)
     }
     if (payload.tags !== undefined) {
       if (payload.tags.length === 0) {

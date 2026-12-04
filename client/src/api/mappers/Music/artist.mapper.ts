@@ -15,6 +15,7 @@ export function normalizeArtist(raw: Record<string, unknown>): IArtist {
     id: String(raw.id),
     name: String(raw.name ?? ''),
     description: raw.description == null ? null : String(raw.description),
+    path: raw.path == null ? '' : String(raw.path),
     image: String(raw.image ?? ''),
     created_at: raw.created_at ? String(raw.created_at) : undefined,
     tags: normalizeMusicTags(raw.tags)

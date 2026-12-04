@@ -96,6 +96,25 @@
               input-debounce="300"
               @filter="filterArtists"
             />
+            <q-select
+              v-model="albumId"
+              :options="albumOptions"
+              label="Album"
+              option-value="id"
+              option-label="label"
+              emit-value
+              map-options
+              use-input
+              outlined
+              dense
+              input-debounce="300"
+              @filter="filterAlbums"
+            />
+            <MusicFolderPathField
+              v-model="folder"
+              label="Folder"
+              :hint="folderHint"
+            />
             <div class="text-subtitle2">Tags</div>
             <MusicTagGroupSelect v-model="tagIds" />
           </div>
@@ -124,8 +143,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useMusicAdminStore } from 'src/stores/modules/musicAdminStore'
 import { useMusicTagStore } from 'src/stores/modules/musicTagStore'
 import MusicTagGroupSelect from 'src/components/admin/Music/MusicTagGroupSelect.vue'
+import MusicFolderPathField from 'src/components/admin/Music/MusicFolderPathField.vue'
 import { hasTrackWritePatch, mapTrackWritePatch } from 'src/api/mappers/Music/track.mapper'
-import { IArtistShort, ITrack, ITrackFormState } from 'src/types'
+import { musicBaseName, musicDirectoryName } from 'src/utils/musicPath'
+import { IArtistShort, ITrack, ITrackAlbum, ITrackFormState } from 'src/types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -136,6 +157,11 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   saved: [track: ITrack]
 }>()
+
+type AlbumOption = {
+  id: string
+  label: string
+}
 
 const admin = useMusicAdminStore()
 const tagStore = useMusicTagStore()
@@ -149,9 +175,21 @@ const number = ref(props.track.number != null ? String(props.track.number) : '')
 const cd = ref(props.track.cd ?? '')
 const credits = ref(props.track.credits ?? '')
 const artistIds = ref((props.track.artists ?? []).map(artist => artist.id))
+const albumId = ref<string | null>(props.track.album?.id ?? null)
+const folder = ref(musicDirectoryName(props.track.path))
 const tagIds = ref((props.track.tags ?? []).map(tag => tag.id))
 const imageFile = ref<File | null>(null)
 const artistOptions = ref<IArtistShort[]>([...(props.track.artists ?? [])])
+const albumOptions = ref<AlbumOption[]>(albumOptionList(props.track.album))
+
+const folderHint = computed(() => {
+  const fileName = musicBaseName(props.track.path)
+  if (!fileName || fileName === folder.value) {
+    return 'Folder that contains this audio file'
+  }
+
+  return `File name stays ${fileName}`
+})
 
 const coverPreview = computed(() => {
   if (imageFile.value) {
@@ -167,9 +205,12 @@ const hydrate = (track: ITrack) => {
   cd.value = track.cd ?? ''
   credits.value = track.credits ?? ''
   artistIds.value = (track.artists ?? []).map(artist => artist.id)
+  albumId.value = track.album?.id ?? null
+  folder.value = musicDirectoryName(track.path)
   tagIds.value = (track.tags ?? []).map(tag => tag.id)
   imageFile.value = null
   artistOptions.value = [...(track.artists ?? [])]
+  albumOptions.value = albumOptionList(track.album)
 }
 
 watch(() => props.track, hydrate)
@@ -179,6 +220,8 @@ const formState = computed((): ITrackFormState => ({
   number: number.value,
   cd: cd.value,
   credits: credits.value,
+  album_id: albumId.value,
+  folder: folder.value,
   artist_ids: artistIds.value,
   tag_ids: tagIds.value,
   image_file: imageFile.value
@@ -186,6 +229,41 @@ const formState = computed((): ITrackFormState => ({
 
 const patch = computed(() => mapTrackWritePatch(props.track, formState.value))
 const isDirty = computed(() => hasTrackWritePatch(patch.value))
+
+function albumOptionLabel (album: Pick<ITrackAlbum, 'name' | 'date' | 'edition'>): string {
+  const year = album.date ? album.date.slice(0, 4) : ''
+  const edition = album.edition ? ` · ${album.edition}` : ''
+
+  return `${album.name}${year ? ` (${year})` : ''}${edition}`
+}
+
+function albumOptionList (album: ITrackAlbum | null | undefined): AlbumOption[] {
+  if (!album) {
+    return []
+  }
+
+  return [{
+    id: album.id,
+    label: albumOptionLabel(album)
+  }]
+}
+
+const filterAlbums = async (val: string, update: (fn: () => void) => void) => {
+  const found = await admin.searchAlbumOptions(val, artistIds.value)
+  update(() => {
+    const merged = new Map<string, AlbumOption>()
+    albumOptionList(props.track.album).forEach(option => {
+      merged.set(option.id, option)
+    })
+    found.forEach(album => {
+      merged.set(album.id, {
+        id: album.id,
+        label: albumOptionLabel(album)
+      })
+    })
+    albumOptions.value = [...merged.values()]
+  })
+}
 
 const filterArtists = async (val: string, update: (fn: () => void) => void) => {
   const found = await admin.searchArtistOptions(val)

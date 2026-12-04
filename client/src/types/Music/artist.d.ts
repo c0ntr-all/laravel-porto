@@ -9,6 +9,7 @@ export interface IArtist {
   id: string
   name: string
   description: string | null
+  path: string
   image: string
   created_at?: string
   tags: IMusicTag[]

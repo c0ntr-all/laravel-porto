@@ -12,6 +12,7 @@ import { asRecord, asRecords } from 'src/api/mappers/Music/helpers'
 import { normalizeArtistsShort } from 'src/api/mappers/Music/artist.mapper'
 import { normalizeMusicTags } from 'src/api/mappers/Music/tag.mapper'
 import { normalizeAlbumType } from 'src/utils/albumMeta'
+import { musicPathsEqual } from 'src/utils/musicPath'
 
 export function normalizeAlbumVersion(raw: Record<string, unknown>): IAlbumVersion {
   return {
@@ -51,6 +52,7 @@ export function normalizeAlbum(raw: Record<string, unknown>): IAlbum {
     edition: raw.edition == null ? null : String(raw.edition),
     date: raw.date == null ? null : String(raw.date),
     description: raw.description == null ? null : String(raw.description),
+    path: raw.path == null ? '' : String(raw.path),
     image: String(raw.image ?? ''),
     is_version: Boolean(raw.is_version ?? raw.parent_id),
     versions_count: raw.versions_count == null ? undefined : Number(raw.versions_count),
@@ -164,6 +166,11 @@ export function mapAlbumWritePatch (original: IAlbum, form: IAlbumFormState): IA
   const currentParentId = toNullableId(original.parent_id)
   if (nextParentId !== currentParentId) {
     payload.parent_id = nextParentId
+  }
+
+  const nextPath = form.path.trim()
+  if (nextPath !== '' && !musicPathsEqual(nextPath, original.path)) {
+    payload.path = nextPath
   }
 
   if (!idsEqual(form.artist_ids, original.artists.map(artist => artist.id))) {

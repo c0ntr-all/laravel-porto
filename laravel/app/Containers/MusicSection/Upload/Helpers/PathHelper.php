@@ -73,6 +73,95 @@ class PathHelper
         return basename(str_replace('\\', '/', $normalized));
     }
 
+    public static function join(string $directory, string $name): string
+    {
+        $directory = self::normalizeWindows($directory);
+        $name = trim(str_replace('/', '\\', $name), '\\');
+
+        return self::normalizeWindows($directory . '\\' . $name);
+    }
+
+    /**
+     * Move $path from $oldRoot onto $newRoot, keeping the relative tail.
+     * Returns null when $path is not inside $oldRoot.
+     */
+    public static function rebase(string $path, string $oldRoot, string $newRoot): ?string
+    {
+        try {
+            $path = self::normalizeWindows($path);
+            $oldRoot = self::normalizeWindows($oldRoot);
+            $newRoot = self::normalizeWindows($newRoot);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        if (strcasecmp($path, $oldRoot) === 0) {
+            return $newRoot;
+        }
+
+        $prefix = $oldRoot . '\\';
+        if (!str_starts_with(strtolower($path), strtolower($prefix))) {
+            return null;
+        }
+
+        return self::normalizeWindows($newRoot . '\\' . substr($path, strlen($prefix)));
+    }
+
+    /**
+     * Longest shared directory of the given Windows file paths.
+     *
+     * @param list<string|null> $windowsPaths
+     */
+    public static function commonDirectory(array $windowsPaths): ?string
+    {
+        $directories = [];
+
+        foreach ($windowsPaths as $path) {
+            if (!is_string($path) || trim($path) === '') {
+                continue;
+            }
+
+            try {
+                $directories[] = self::dirname($path);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+        }
+
+        if ($directories === []) {
+            return null;
+        }
+
+        $split = array_map(
+            static fn (string $directory): array => explode('\\', $directory),
+            $directories
+        );
+        $length = min(array_map('count', $split));
+        $common = [];
+
+        for ($index = 0; $index < $length; $index++) {
+            $segment = $split[0][$index];
+
+            foreach ($split as $parts) {
+                if (strcasecmp($parts[$index], $segment) !== 0) {
+                    break 2;
+                }
+            }
+
+            $common[] = $segment;
+        }
+
+        if (count($common) < 2) {
+            return null;
+        }
+
+        try {
+            return self::normalizeWindows(implode('\\', $common));
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
     public static function dirname(string $windowsPath): string
     {
         $normalized = self::normalizeWindows($windowsPath);

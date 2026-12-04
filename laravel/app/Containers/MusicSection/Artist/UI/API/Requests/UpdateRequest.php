@@ -15,6 +15,7 @@ class UpdateRequest extends AdminRequest
     {
         return [
             'name' => 'sometimes|string|max:255',
+            'path' => 'sometimes|string|max:1024',
             'description' => 'sometimes|string|nullable',
             'tags' => 'sometimes|nullable|array',
             'tags.*' => 'integer|exists:music_tags,id',

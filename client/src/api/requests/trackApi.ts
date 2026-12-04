@@ -18,6 +18,12 @@ function toFormData(payload: ITrackWriteDto): FormData {
   if (payload.credits !== undefined) {
     formData.append('credits', payload.credits ?? '')
   }
+  if (payload.album_id !== undefined) {
+    formData.append('album_id', String(payload.album_id))
+  }
+  if (payload.folder !== undefined) {
+    formData.append('folder', payload.folder)
+  }
   payload.artist_ids?.forEach(id => {
     formData.append('artist_ids[]', String(id))
   })

@@ -151,6 +151,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
     payload: {
       name?: string
       description?: string | null
+      path?: string
       tags?: Array<string | number>
       image_file?: File | null
     }

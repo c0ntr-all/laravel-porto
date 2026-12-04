@@ -4,6 +4,7 @@ namespace App\Containers\MusicSection\Artist\UI\Actions;
 
 use App\Containers\MusicSection\Artist\Data\DTO\UpdateArtistDto;
 use App\Containers\MusicSection\Artist\Models\Artist;
+use App\Containers\MusicSection\Artist\Tasks\RelocateArtistFolderTask;
 use App\Containers\MusicSection\Artist\Tasks\UpdateArtistTask;
 use App\Containers\MusicSection\Artist\Tasks\UploadArtistCoverTask;
 use App\Containers\MusicSection\Artist\UI\API\Requests\UpdateRequest;
@@ -20,7 +21,8 @@ class UpdateArtistAction extends BaseAction
     public function __construct(
         private readonly UpdateArtistTask $updateArtistTask,
         private readonly SyncTagsTask $syncTagsTask,
-        private readonly UploadArtistCoverTask $uploadArtistCoverTask
+        private readonly UploadArtistCoverTask $uploadArtistCoverTask,
+        private readonly RelocateArtistFolderTask $relocateArtistFolderTask
     )
     {
     }
@@ -33,6 +35,12 @@ class UpdateArtistAction extends BaseAction
     public function handle(Artist $artist, array $requestData): Artist
     {
         return DB::transaction(function() use ($artist, $requestData) {
+            $folder = $requestData['path'] ?? null;
+            if (is_string($folder) && trim($folder) !== '') {
+                $artist = $this->relocateArtistFolderTask->run($artist, $folder);
+                $requestData['path'] = $artist->path;
+            }
+
             $updateArtistDto = UpdateArtistDto::from([
                 'user_id' => auth()->id(),
                 ...$requestData,

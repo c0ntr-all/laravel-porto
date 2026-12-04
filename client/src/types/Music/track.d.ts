@@ -25,6 +25,7 @@ export interface ITrack {
   artists?: IArtistShort[]
   tags?: IMusicTag[]
   album?: ITrackAlbum | null
+  path?: string | null
 }
 
 export interface ITrackWriteDto {
@@ -32,6 +33,8 @@ export interface ITrackWriteDto {
   number?: number | null
   cd?: string | null
   credits?: string | null
+  album_id?: number
+  folder?: string
   artist_ids?: number[]
   tags?: number[]
   image_file?: File | null
@@ -42,6 +45,8 @@ export interface ITrackFormState {
   number: string
   cd: string
   credits: string
+  album_id: string | null
+  folder: string
   artist_ids: Array<string | number>
   tag_ids: Array<string | number>
   image_file?: File | null

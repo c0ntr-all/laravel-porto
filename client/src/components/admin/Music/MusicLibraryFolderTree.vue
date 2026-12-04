@@ -1,6 +1,6 @@
 <template>
   <div class="relative-position">
-    <div class="text-subtitle1 q-mb-sm">Music library</div>
+    <div v-if="!hideTitle" class="text-subtitle1 q-mb-sm">Music library</div>
     <q-banner
       v-if="errorMessage"
       class="q-mb-sm"
@@ -12,7 +12,7 @@
     <q-scroll-area
       v-if="nodes.length"
       class="music-library-folder-tree"
-      style="height: 420px"
+      :style="{ height: scrollHeight }"
     >
       <q-tree
         :nodes="nodes"
@@ -38,6 +38,7 @@
             />
             <div class="music-library-folder-tree__label ellipsis">{{ prop.node.label }}</div>
             <q-btn
+              v-if="!hideUpload"
               class="music-library-folder-tree__upload"
               icon="upload"
               flat
@@ -71,9 +72,16 @@ import {
 
 const selectedPath = defineModel<string | null>({ default: null })
 
-defineProps<{
+withDefaults(defineProps<{
   uploadingPath?: string | null
-}>()
+  hideUpload?: boolean
+  hideTitle?: boolean
+  scrollHeight?: string
+}>(), {
+  hideUpload: false,
+  hideTitle: false,
+  scrollHeight: '420px'
+})
 
 const emit = defineEmits<{
   upload: [path: string]

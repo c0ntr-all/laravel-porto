@@ -93,6 +93,11 @@
               input-debounce="300"
               @filter="filterArtists"
             />
+            <MusicFolderPathField
+              v-model="path"
+              label="Album folder"
+              hint="Applied to every track in this album"
+            />
             <q-input
               v-model="description"
               label="Description"
@@ -241,6 +246,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useMusicAdminStore } from 'src/stores/modules/musicAdminStore'
 import { useMusicTagStore } from 'src/stores/modules/musicTagStore'
 import MusicTagGroupSelect from 'src/components/admin/Music/MusicTagGroupSelect.vue'
+import MusicFolderPathField from 'src/components/admin/Music/MusicFolderPathField.vue'
 import { albumYear } from 'src/utils/albumDate'
 import { hasAlbumWritePatch, mapAlbumWritePatch } from 'src/api/mappers/Music/album.mapper'
 import { IAlbum, IAlbumDiscFormState, IAlbumFormState, IArtistShort } from 'src/types'
@@ -268,6 +274,7 @@ const edition = ref(props.album.edition ?? '')
 const albumTypeId = ref(props.album.album_type?.id ?? (props.album.album_type_id != null ? String(props.album.album_type_id) : null))
 const date = ref(props.album.date ?? '')
 const parentId = ref(props.album.parent_id)
+const path = ref(props.album.path ?? '')
 const artistIds = ref(props.album.artists.map(artist => artist.id))
 const tagIds = ref(props.album.tags.map(tag => tag.id))
 const discs = ref<IAlbumDiscFormState[]>(
@@ -320,6 +327,7 @@ const hydrate = (album: IAlbum) => {
   albumTypeId.value = album.album_type?.id ?? (album.album_type_id != null ? String(album.album_type_id) : null)
   date.value = album.date ?? ''
   parentId.value = album.parent_id
+  path.value = album.path ?? ''
   artistIds.value = album.artists.map(artist => artist.id)
   tagIds.value = album.tags.map(tag => tag.id)
   discs.value = album.discs.map(disc => ({
@@ -357,6 +365,7 @@ const formState = computed((): IAlbumFormState => ({
   album_type_id: albumTypeId.value,
   date: date.value,
   parent_id: parentId.value,
+  path: path.value,
   artist_ids: artistIds.value,
   tag_ids: tagIds.value,
   discs: discs.value.map(disc => ({

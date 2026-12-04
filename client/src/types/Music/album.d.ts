@@ -36,6 +36,7 @@ export interface IAlbum {
   edition: string | null
   date: string | null
   description: string | null
+  path: string
   image: string
   is_version?: boolean
   versions_count?: number
@@ -66,6 +67,7 @@ export interface IAlbumWriteDto {
   edition?: string | null
   album_type_id?: number | null
   parent_id?: number | null
+  path?: string
   artist_ids?: number[]
   tags?: number[]
   discs?: IAlbumDiscWriteDto[]
@@ -86,6 +88,7 @@ export interface IAlbumFormState {
   album_type_id: string | number | null
   date: string
   parent_id: string | number | null
+  path: string
   artist_ids: Array<string | number>
   tag_ids: Array<string | number>
   discs: IAlbumDiscFormState[]

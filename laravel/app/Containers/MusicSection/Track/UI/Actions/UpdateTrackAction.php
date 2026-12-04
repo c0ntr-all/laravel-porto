@@ -9,6 +9,7 @@ use App\Containers\MusicSection\Tag\Tasks\SyncTagsTask;
 use App\Containers\MusicSection\Track\Data\DTO\UpdateTrackDto;
 use App\Containers\MusicSection\Track\Enums\TrackArtistRoleEnum;
 use App\Containers\MusicSection\Track\Models\Track;
+use App\Containers\MusicSection\Track\Tasks\RelocateTrackFolderTask;
 use App\Containers\MusicSection\Track\Tasks\SyncArtistsForTrackTask;
 use App\Containers\MusicSection\Track\Tasks\UpdateTrackTask;
 use App\Containers\MusicSection\Track\Tasks\UploadTrackCoverTask;
@@ -25,7 +26,8 @@ class UpdateTrackAction extends BaseAction
         private readonly UpdateOrCreateAlbumDiscTask $updateOrCreateAlbumDiscTask,
         private readonly SyncArtistsForTrackTask $syncArtistsForTrackTask,
         private readonly SyncTagsTask $syncTagsTask,
-        private readonly UploadTrackCoverTask $uploadTrackCoverTask
+        private readonly UploadTrackCoverTask $uploadTrackCoverTask,
+        private readonly RelocateTrackFolderTask $relocateTrackFolderTask
     )
     {
     }
@@ -35,6 +37,11 @@ class UpdateTrackAction extends BaseAction
         return DB::transaction(function () use ($track, $requestData) {
             $dto = UpdateTrackDto::from($requestData);
             $this->syncDiscFromCd($track, $dto, $requestData);
+
+            $folder = $requestData['folder'] ?? null;
+            if (is_string($folder) && trim($folder) !== '') {
+                $this->relocateTrackFolderTask->run($track, $folder);
+            }
 
             if (!empty($requestData['image_file'])) {
                 $dto->image = $this->uploadTrackCoverTask->run($requestData['image_file'], $track->id);
@@ -71,16 +78,28 @@ class UpdateTrackAction extends BaseAction
 
     private function syncDiscFromCd(Track $track, UpdateTrackDto $dto, array $requestData): void
     {
-        if (array_key_exists('disc_id', $requestData) || !array_key_exists('cd', $requestData)) {
+        $albumChanged = array_key_exists('album_id', $requestData)
+            && (int) $requestData['album_id'] !== (int) $track->album_id;
+
+        if (array_key_exists('disc_id', $requestData) || (!array_key_exists('cd', $requestData) && !$albumChanged)) {
             return;
         }
 
-        $cd = $requestData['cd'];
+        $cd = array_key_exists('cd', $requestData) ? $requestData['cd'] : $track->cd;
         if ($cd === null || $cd === '') {
+            if ($albumChanged && $track->disc_id !== null) {
+                $track->disc_id = null;
+                $track->save();
+            }
+
             return;
         }
 
         $albumId = $requestData['album_id'] ?? $track->album_id;
+        if ($albumId === null) {
+            return;
+        }
+
         $album = Album::query()->findOrFail($albumId);
         $disc = $this->updateOrCreateAlbumDiscTask->run($album, (int) $cd ?: 1);
         $dto->disc_id = $disc->id;

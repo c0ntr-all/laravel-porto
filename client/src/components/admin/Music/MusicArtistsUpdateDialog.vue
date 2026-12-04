@@ -51,6 +51,12 @@
               dense
               class="q-mb-md"
             />
+            <MusicFolderPathField
+              v-model="path"
+              class="q-mb-md"
+              label="Artist folder"
+              hint="Applied to every album and track stored in this artist folder"
+            />
             <div class="text-subtitle2 q-mb-sm">Tags</div>
             <div
               v-if="tagsUnlocked"
@@ -143,6 +149,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useMusicAdminStore } from 'src/stores/modules/musicAdminStore'
 import { useMusicTagStore } from 'src/stores/modules/musicTagStore'
 import MusicTagGroupSelect from 'src/components/admin/Music/MusicTagGroupSelect.vue'
+import MusicFolderPathField from 'src/components/admin/Music/MusicFolderPathField.vue'
+import { musicPathsEqual } from 'src/utils/musicPath'
 import { IArtist } from 'src/types'
 
 const props = defineProps<{
@@ -163,6 +171,7 @@ const show = computed({
 })
 const name = ref(props.artist.name)
 const description = ref(props.artist.description ?? '')
+const path = ref(props.artist.path ?? '')
 const tagIds = ref(props.artist.tags.map(tag => tag.id))
 const imageFile = ref<File | null>(null)
 const tagsUnlocked = ref(false)
@@ -179,6 +188,7 @@ const coverPreview = computed(() => {
 watch(() => props.artist, artist => {
   name.value = artist.name
   description.value = artist.description ?? ''
+  path.value = artist.path ?? ''
   tagIds.value = artist.tags.map(tag => tag.id)
   imageFile.value = null
   tagsUnlocked.value = false
@@ -199,9 +209,11 @@ const unlockTags = () => {
 }
 
 const save = async () => {
+  const nextPath = path.value.trim()
   const artist = await admin.updateArtist(props.artist.id, {
     name: name.value.trim(),
     description: description.value.trim() || null,
+    ...(nextPath !== '' && !musicPathsEqual(nextPath, props.artist.path) ? { path: nextPath } : {}),
     tags: tagIds.value,
     image_file: imageFile.value
   })

@@ -6,6 +6,7 @@ use App\Containers\MusicSection\Album\Data\DTO\UpdateAlbumDto;
 use App\Containers\MusicSection\Album\Models\Album;
 use App\Containers\MusicSection\Album\Models\AlbumDisc;
 use App\Containers\MusicSection\Album\Tasks\AssertAlbumCanBeGroupedUnderTask;
+use App\Containers\MusicSection\Album\Tasks\RelocateAlbumFolderTask;
 use App\Containers\MusicSection\Album\Tasks\SyncArtistsForAlbumTask;
 use App\Containers\MusicSection\Album\Tasks\UpdateAlbumTask;
 use App\Containers\MusicSection\Album\Tasks\UploadAlbumCoverTask;
@@ -24,7 +25,8 @@ class UpdateAlbumAction extends BaseAction
         private readonly SyncArtistsForAlbumTask $syncArtistsForAlbumTask,
         private readonly AssertAlbumCanBeGroupedUnderTask $assertAlbumCanBeGroupedUnderTask,
         private readonly SyncTagsTask $syncTagsTask,
-        private readonly UploadAlbumCoverTask $uploadAlbumCoverTask
+        private readonly UploadAlbumCoverTask $uploadAlbumCoverTask,
+        private readonly RelocateAlbumFolderTask $relocateAlbumFolderTask
     )
     {
     }
@@ -43,6 +45,12 @@ class UpdateAlbumAction extends BaseAction
 
             if ($shouldAssertGroup) {
                 $this->assertAlbumCanBeGroupedUnderTask->run($parentId, $artistIds, $album);
+            }
+
+            $folder = $requestData['path'] ?? null;
+            if (is_string($folder) && trim($folder) !== '') {
+                $album = $this->relocateAlbumFolderTask->run($album, $folder);
+                $requestData['path'] = $album->path;
             }
 
             $dto = UpdateAlbumDto::from($requestData);

@@ -67,7 +67,7 @@ function parseHistoryDate (createdAt: string | null): Date | null {
   const normalized = utcLike.endsWith('Z') ? utcLike : `${utcLike}Z`
   const parsed = new Date(normalized)
   if (!Number.isNaN(parsed.getTime())) {
-    return new Date(parsed.getTime() + (3 * 60 * 60 * 1000))
+    return parsed
   }
 
   const fallback = date.extractDate(trimmed, 'YYYY-MM-DD HH:mm:ss') ||
@@ -77,7 +77,7 @@ function parseHistoryDate (createdAt: string | null): Date | null {
     return null
   }
 
-  return new Date(fallback.getTime() + (3 * 60 * 60 * 1000))
+  return fallback
 }
 
 export function groupHistoryByDay (items: IHistoryItem[]): IHistoryDayGroup[] {

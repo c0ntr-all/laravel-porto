@@ -48,37 +48,41 @@
     </div>
 
     <q-scroll-area v-if="albumGroups.length" class="upload-session-details__tracks">
-      <div
-        v-for="group in albumGroups"
-        :key="group.albumId || group.albumName"
-        class="q-mb-md"
-      >
-        <div class="text-weight-medium q-mb-xs">
-          <router-link
-            v-if="group.albumId"
-            :to="{ name: 'album', params: { id: group.albumId } }"
-            class="upload-session-details__album-link"
+      <div>
+        <div
+          v-for="group in albumGroups"
+          :key="group.albumId || group.albumName"
+          class="q-mb-md"
+        >
+          <div class="text-weight-medium q-mb-xs">
+            <router-link
+              v-if="group.albumId"
+              :to="{ name: 'album', params: { id: group.albumId } }"
+              class="upload-session-details__album-link"
+            >
+              {{ albumTitle(group) }}
+            </router-link>
+            <span v-else>{{ albumTitle(group) }}</span>
+            <span class="text-caption text-grey-6 q-ml-xs">{{ group.tracks.length }}</span>
+          </div>
+          <div
+            v-for="track in group.tracks"
+            :key="track.id"
+            class="upload-track"
           >
-            {{ albumTitle(group) }}
-          </router-link>
-          <span v-else>{{ albumTitle(group) }}</span>
-          <span class="text-caption text-grey-6 q-ml-xs">{{ group.tracks.length }}</span>
+            <div class="upload-track__title">
+              <span class="upload-track__name" :title="track.track_name || undefined">
+                {{ track.track_name || '—' }}
+              </span>
+              <q-badge class="upload-track__badge" :color="trackStatusColor(track.status)">
+                {{ trackStatusLabel(track.status) }}
+              </q-badge>
+            </div>
+            <div class="upload-track__path" :title="track.source_path">
+              {{ track.source_path }}
+            </div>
+          </div>
         </div>
-        <q-markup-table flat dense>
-          <tbody>
-            <tr v-for="track in group.tracks" :key="track.id">
-              <td class="text-left">{{ track.track_name || '—' }}</td>
-              <td class="text-right" style="width: 110px">
-                <q-badge :color="trackStatusColor(track.status)">
-                  {{ track.status }}
-                </q-badge>
-              </td>
-              <td class="text-grey-6" style="max-width: 280px">
-                <span :title="track.source_path">{{ track.source_path }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </q-markup-table>
       </div>
     </q-scroll-area>
     <div v-else-if="!loading" class="text-grey-6">No track logs in this session</div>
@@ -130,6 +134,17 @@ const trackStatusColor = (status: MusicUploadTrackStatus): string => {
 
   return colors[status]
 }
+
+const trackStatusLabel = (status: MusicUploadTrackStatus): string => {
+  const labels: Record<MusicUploadTrackStatus, string> = {
+    created: 'Created',
+    updated: 'Updated',
+    skipped: 'Skipped',
+    failed: 'Failed'
+  }
+
+  return labels[status]
+}
 </script>
 
 <style lang="scss" scoped>
@@ -153,6 +168,54 @@ const trackStatusColor = (status: MusicUploadTrackStatus): string => {
     &:hover {
       color: var(--q-primary);
       text-decoration: underline;
+    }
+  }
+}
+
+.upload-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__badge {
+    flex: none;
+  }
+
+  &__path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    color: #5c6773;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 700px) {
+  .upload-track {
+    grid-template-columns: minmax(0, 1fr);
+
+    &__path {
+      text-align: left;
     }
   }
 }

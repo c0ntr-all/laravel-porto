@@ -8,6 +8,7 @@
     :pagination="pagination"
     flat
     bordered
+    dense
     hide-pagination
     no-data-label="No upload sessions yet"
   >
@@ -51,8 +52,13 @@
             </q-badge>
           </template>
           <template v-else-if="col.name === 'source_path'">
-            <div class="uploads-table__path" :title="props.row.source_path">
+            <div class="uploads-table__ellipsis" :title="props.row.source_path">
               {{ props.row.source_path }}
+            </div>
+          </template>
+          <template v-else-if="col.name === 'artist_name'">
+            <div class="uploads-table__ellipsis" :title="props.row.artist_name || undefined">
+              {{ props.row.artist_name || '—' }}
             </div>
           </template>
           <template v-else-if="col.name === 'tracks'">
@@ -118,12 +124,16 @@ const pagination = {
   rowsPerPage: 0
 }
 
+const clip = 'uploads-table__clip'
+
 const columns: QTableColumn<IMusicUpload>[] = [
   {
     name: 'created_at',
     label: 'Date',
     field: 'created_at',
     align: 'left',
+    style: 'width: 168px',
+    headerStyle: 'width: 168px',
     format: (value: string | null) => value ? humanDatetime(value) : '—'
   },
   {
@@ -131,44 +141,59 @@ const columns: QTableColumn<IMusicUpload>[] = [
     label: 'Artists',
     field: 'artist_name',
     align: 'left',
-    format: (value: string | null) => value || '—'
+    classes: clip,
+    headerClasses: clip,
+    style: 'width: 18%',
+    headerStyle: 'width: 18%'
   },
   {
     name: 'source_path',
     label: 'Path',
     field: 'source_path',
-    align: 'left'
+    align: 'left',
+    classes: clip,
+    headerClasses: clip
   },
   {
     name: 'status',
     label: 'Status',
     field: 'status',
-    align: 'left'
+    align: 'left',
+    style: 'width: 132px',
+    headerStyle: 'width: 132px'
   },
   {
     name: 'tracks',
     label: 'Tracks',
     field: 'tracks_created',
-    align: 'right'
+    align: 'right',
+    style: 'width: 88px',
+    headerStyle: 'width: 88px'
   },
   {
     name: 'albums_created',
     label: 'Albums',
     field: 'albums_created',
-    align: 'right'
+    align: 'right',
+    style: 'width: 80px',
+    headerStyle: 'width: 80px'
   },
   {
     name: 'duration_ms',
     label: 'Duration',
     field: 'duration_ms',
     align: 'right',
+    style: 'width: 96px',
+    headerStyle: 'width: 96px',
     format: (value: number | null) => formatDurationMs(value)
   },
   {
     name: 'actions',
     label: '',
     field: 'id',
-    align: 'right'
+    align: 'right',
+    style: 'width: 48px',
+    headerStyle: 'width: 48px'
   }
 ]
 
@@ -237,8 +262,23 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .uploads-table {
-  &__path {
-    max-width: 280px;
+  width: 100%;
+
+  :deep(table) {
+    width: 100%;
+    min-width: 880px;
+    table-layout: fixed;
+  }
+
+  :deep(.q-table--col-auto-width) {
+    width: 40px;
+  }
+
+  :deep(.uploads-table__clip) {
+    overflow: hidden;
+  }
+
+  &__ellipsis {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

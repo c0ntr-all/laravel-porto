@@ -12,7 +12,7 @@
     <q-scroll-area
       v-if="nodes.length"
       class="music-library-folder-tree"
-      style="height: 360px"
+      style="height: 420px"
     >
       <q-tree
         :nodes="nodes"
@@ -28,7 +28,7 @@
         @lazy-load="onLazyLoad"
       >
         <template #default-header="prop">
-          <div class="row items-center no-wrap">
+          <div class="music-library-folder-tree__row row items-center no-wrap">
             <q-icon
               :key="`${prop.node.path}:${prop.node.uploaded}`"
               :name="prop.node.uploaded ? 'check_box' : 'check_box_outline_blank'"
@@ -36,7 +36,21 @@
               size="xs"
               class="q-mr-sm"
             />
-            <div class="ellipsis">{{ prop.node.label }}</div>
+            <div class="music-library-folder-tree__label ellipsis">{{ prop.node.label }}</div>
+            <q-btn
+              class="music-library-folder-tree__upload"
+              icon="upload"
+              flat
+              round
+              dense
+              size="sm"
+              color="primary"
+              :loading="uploadingPath === prop.node.path"
+              :disable="uploadingPath != null && uploadingPath !== prop.node.path"
+              @click.stop="emit('upload', prop.node.path)"
+            >
+              <q-tooltip>Upload this folder</q-tooltip>
+            </q-btn>
           </div>
         </template>
       </q-tree>
@@ -56,6 +70,14 @@ import {
 } from 'src/types'
 
 const selectedPath = defineModel<string | null>({ default: null })
+
+defineProps<{
+  uploadingPath?: string | null
+}>()
+
+const emit = defineEmits<{
+  upload: [path: string]
+}>()
 
 const store = useMusicUploadStore()
 const nodes = ref<IMusicLibraryFolderTreeNode[]>([])
@@ -223,3 +245,26 @@ watch(
   }
 )
 </script>
+
+<style lang="scss" scoped>
+.music-library-folder-tree {
+  :deep(.q-tree__node-header-content) {
+    min-width: 0;
+  }
+
+  &__row {
+    width: 100%;
+    min-width: 0;
+  }
+
+  &__label {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  &__upload {
+    flex: 0 0 auto;
+    margin-left: 2px;
+  }
+}
+</style>

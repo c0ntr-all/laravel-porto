@@ -17,12 +17,16 @@ class TransactionRepository
         return QueryBuilder::for(
             Transaction::query()
                 ->forUser($userId)
-                ->with(['counterparty', 'operationType']),
+                ->with(['correspondent', 'operationType']),
         )
             ->allowedFilters([
                 AllowedFilter::exact('direction'),
+                AllowedFilter::exact('currency'),
+                AllowedFilter::exact('state'),
+                AllowedFilter::exact('payment_type'),
+                AllowedFilter::exact('is_nfc'),
                 AllowedFilter::exact('operation_type_id'),
-                AllowedFilter::exact('counterparty_id'),
+                AllowedFilter::exact('correspondent_id'),
                 AllowedFilter::callback('operation_type', function ($query, mixed $value): void {
                     if (! is_string($value) || $value === '') {
                         return;
@@ -36,29 +40,29 @@ class TransactionRepository
                         });
                     });
                 }),
-                AllowedFilter::callback('counterparty', function ($query, mixed $value): void {
+                AllowedFilter::callback('correspondent', function ($query, mixed $value): void {
                     if (! is_string($value) || $value === '') {
                         return;
                     }
 
                     $like = $this->like($value);
-                    $query->whereHas('counterparty', function ($relation) use ($like): void {
+                    $query->whereHas('correspondent', function ($relation) use ($like): void {
                         $relation->where('name', 'like', $like);
                     });
                 }),
-                AllowedFilter::callback('occurred_on_from', function ($query, mixed $value): void {
+                AllowedFilter::callback('date_from', function ($query, mixed $value): void {
                     if (is_string($value) && $value !== '') {
-                        $query->whereDate('occurred_on', '>=', $value);
+                        $query->where('date', '>=', $value);
                     }
                 }),
-                AllowedFilter::callback('occurred_on_to', function ($query, mixed $value): void {
+                AllowedFilter::callback('date_to', function ($query, mixed $value): void {
                     if (is_string($value) && $value !== '') {
-                        $query->whereDate('occurred_on', '<=', $value);
+                        $query->where('date', '<=', $value);
                     }
                 }),
             ])
-            ->allowedSorts(['amount', 'occurred_on', 'created_at', 'updated_at', 'id'])
-            ->defaultSort('-occurred_on', '-id')
+            ->allowedSorts(['amount', 'date', 'balance_after_transaction', 'created_at', 'updated_at', 'id'])
+            ->defaultSort('-date', '-id')
             ->cursorPaginate($perPage);
     }
 
@@ -66,15 +70,31 @@ class TransactionRepository
     {
         $transaction = Transaction::query()->create([
             'user_id' => $dto->user_id,
-            'amount' => $this->normalizeAmount($dto->amount),
-            'direction' => $dto->direction,
-            'counterparty_id' => $dto->counterparty_id,
+            'correspondent_id' => $dto->correspondent_id,
             'operation_type_id' => $dto->operation_type_id,
-            'occurred_on' => $dto->occurred_on,
-            'occurred_time' => $dto->occurred_time,
+            'is_nfc' => $dto->is_nfc,
+            'external_transaction_id' => $dto->external_transaction_id,
+            'card' => $dto->card,
+            'amount' => $this->normalizeAmount($dto->amount),
+            'currency' => $dto->currency,
+            'state' => $dto->state,
+            'payment_type' => $dto->payment_type,
+            'balance_after_transaction' => $this->normalizeAmount($dto->balance_after_transaction),
+            'date' => $dto->date,
+            'time' => $dto->time,
         ]);
 
-        return $transaction->load(['counterparty', 'operationType']);
+        $transaction->refresh();
+
+        return $transaction->load(['correspondent', 'operationType']);
+    }
+
+    public function externalIdExists(int $userId, string $externalId): bool
+    {
+        return Transaction::withTrashed()
+            ->forUser($userId)
+            ->where('external_transaction_id', $externalId)
+            ->exists();
     }
 
     public function delete(Transaction $transaction): bool
@@ -82,8 +102,12 @@ class TransactionRepository
         return (bool) $transaction->delete();
     }
 
-    private function normalizeAmount(string|float|int $amount): string
+    private function normalizeAmount(string|float|int|null $amount): ?string
     {
+        if ($amount === null || $amount === '') {
+            return null;
+        }
+
         return number_format((float) $amount, 2, '.', '');
     }
 

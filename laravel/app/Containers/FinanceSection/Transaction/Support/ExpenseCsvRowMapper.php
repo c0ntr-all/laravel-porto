@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Containers\FinanceSection\Transaction\Support;
 
-use App\Containers\FinanceSection\Counterparty\Models\Counterparty;
+use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
 use App\Containers\FinanceSection\Transaction\Data\DTO\ExpenseCsvRowDto;
 use App\Containers\FinanceSection\Transaction\Enums\ExpenseCsvColumn;
@@ -19,15 +19,18 @@ final class ExpenseCsvRowMapper implements CsvRowMapper
 {
     public function map(array $row, int $line): ExpenseCsvRowDto
     {
-        $counterparty = $this->requiredName($row, ExpenseCsvColumn::COUNTERPARTY, $line, Counterparty::NAME_MAX_LENGTH);
+        $correspondent = $this->requiredName($row, ExpenseCsvColumn::CORRESPONDENT, $line, Correspondent::NAME_MAX_LENGTH);
         $operation = $this->requiredName($row, ExpenseCsvColumn::OPERATION, $line, OperationType::NAME_MAX_LENGTH);
+        $absoluteAmount = $this->amount($row[ExpenseCsvColumn::AMOUNT->value] ?? '', $line);
+        $amount = ExpenseCsvDirection::signedAmount($absoluteAmount, $operation);
 
         return ExpenseCsvRowDto::from([
             'line' => $line,
-            'occurred_on' => $this->date($row[ExpenseCsvColumn::DATE->value] ?? '', $line),
-            'counterparty_name' => $counterparty,
+            'date' => $this->date($row[ExpenseCsvColumn::DATE->value] ?? '', $line),
+            'correspondent_name' => $correspondent,
             'operation_name' => $operation,
-            'amount' => $this->amount($row[ExpenseCsvColumn::AMOUNT->value] ?? '', $line),
+            'amount' => $amount,
+            'direction' => ExpenseCsvDirection::resolve($absoluteAmount, $operation),
         ]);
     }
 
@@ -68,9 +71,14 @@ final class ExpenseCsvRowMapper implements CsvRowMapper
         throw new ExpenseCsvException('Строка '.$line.': дата «'.$value.'» должна быть в формате дд.мм.гггг.');
     }
 
-    private function amount(string $value, int $line): string
+    private function amount(string $value, int $line): ?string
     {
         $original = trim($value);
+
+        if ($original === '' || in_array($original, ['-', '—', '–', '−'], true)) {
+            return null;
+        }
+
         $normalized = str_replace(["\u{00A0}", "\u{202F}", ' '], '', $original);
 
         if (str_starts_with($normalized, '+')) {

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Containers\FinanceSection\Transaction\UI\API\Requests;
 
-use App\Containers\FinanceSection\Counterparty\Models\Counterparty;
+use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
-use App\Containers\FinanceSection\Transaction\Enums\TransactionDirectionEnum;
+use App\Containers\FinanceSection\Transaction\Enums\TransactionPaymentTypeEnum;
+use App\Containers\FinanceSection\Transaction\Enums\TransactionStateEnum;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
 use App\Ship\Parents\Requests\AuthenticatedRequest;
 use Illuminate\Validation\Rule;
@@ -15,22 +16,47 @@ class CreateRequest extends AuthenticatedRequest
 {
     protected function prepareForValidation(): void
     {
-        if ($this->exists('occurred_time') && is_string($this->input('occurred_time'))) {
-            $this->merge([
-                'occurred_time' => $this->normalizeTime($this->input('occurred_time')),
-            ]);
+        $merge = [];
+
+        if ($this->exists('time') && is_string($this->input('time'))) {
+            $merge['time'] = $this->normalizeTime($this->input('time'));
+        }
+
+        foreach (['amount', 'balance_after_transaction', 'external_transaction_id', 'card'] as $field) {
+            if ($this->exists($field) && is_string($this->input($field)) && trim($this->input($field)) === '') {
+                $merge[$field] = null;
+            }
+        }
+
+        if ($this->exists('currency') && is_string($this->input('currency'))) {
+            $currency = strtoupper(trim($this->input('currency')));
+            $merge['currency'] = $currency === '' ? null : $currency;
+        }
+
+        if ($merge !== []) {
+            $this->merge($merge);
         }
     }
 
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
-            'direction' => ['required', Rule::enum(TransactionDirectionEnum::class)],
-            'counterparty_id' => ['required', 'integer', $this->existsForCurrentUser(Counterparty::class)],
+            'correspondent_id' => ['required', 'integer', $this->existsForCurrentUser(Correspondent::class)],
             'operation_type_id' => ['required', 'integer', $this->existsForCurrentUser(OperationType::class)],
-            'occurred_on' => ['required', 'date_format:'.Transaction::DATE_FORMAT],
-            'occurred_time' => ['sometimes', 'nullable', 'date_format:'.Transaction::TIME_FORMAT],
+            'is_nfc' => ['sometimes', 'boolean'],
+            'external_transaction_id' => ['nullable', 'string', 'max:'.Transaction::EXTERNAL_ID_MAX_LENGTH],
+            'card' => ['nullable', 'string', 'max:'.Transaction::CARD_MAX_LENGTH],
+            'currency' => ['nullable', 'string', 'size:'.Transaction::CURRENCY_LENGTH, 'regex:/^[A-Za-z]{3}$/'],
+            'amount' => ['nullable', 'numeric', 'decimal:0,2', function (string $attribute, mixed $value, \Closure $fail): void {
+                if ($value !== null && (float) $value == 0.0) {
+                    $fail('Сумма не может быть нулём.');
+                }
+            }],
+            'state' => ['sometimes', Rule::enum(TransactionStateEnum::class)],
+            'payment_type' => ['nullable', Rule::enum(TransactionPaymentTypeEnum::class)],
+            'balance_after_transaction' => ['nullable', 'numeric', 'decimal:0,2'],
+            'date' => ['required', 'date_format:'.Transaction::DATE_FORMAT],
+            'time' => ['sometimes', 'nullable', 'date_format:'.Transaction::TIME_FORMAT],
         ];
     }
 

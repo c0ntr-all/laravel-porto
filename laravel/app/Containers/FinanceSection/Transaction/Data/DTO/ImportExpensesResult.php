@@ -13,7 +13,7 @@ final readonly class ImportExpensesResult
      */
     public function __construct(
         public array $transactions,
-        public int $counterpartiesCreated,
+        public int $correspondentsCreated,
         public int $operationTypesCreated,
     ) {}
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Containers\FinanceSection\Transaction\Tests\Functional;
 
 use App\Containers\AppSection\User\Models\User;
-use App\Containers\FinanceSection\Counterparty\Models\Counterparty;
+use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
 use App\Containers\FinanceSection\Transaction\Enums\TransactionDirectionEnum;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
@@ -29,32 +29,43 @@ class TransactionCrudTest extends TestCase
 
     public function test_user_can_create_transaction(): void
     {
-        [$counterparty, $operationType] = $this->dictionaries('Пятёрочка', 'pyaterochka', 'Покупка', 'purchase');
+        [$correspondent, $operationType] = $this->dictionaries('Пятёрочка', 'pyaterochka', 'Покупка', 'purchase');
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/v1/finance/transactions', [
-                'amount' => '1250.50',
-                'direction' => TransactionDirectionEnum::EXPENSE->value,
-                'counterparty_id' => $counterparty->id,
+                'amount' => '-1250.50',
+                'correspondent_id' => $correspondent->id,
                 'operation_type_id' => $operationType->id,
-                'occurred_on' => '2026-11-27',
-                'occurred_time' => '14:30',
+                'is_nfc' => true,
+                'external_transaction_id' => 'ext-1',
+                'card' => 'Visa Gold',
+                'state' => 'executed',
+                'payment_type' => 'payment',
+                'balance_after_transaction' => '-300.00',
+                'date' => '2026-11-27',
+                'time' => '14:30',
             ]);
 
         $response->assertCreated()
             ->assertJsonPath('data.type', ContainerAliasEnum::FINANCE_TRANSACTION->value)
-            ->assertJsonPath('data.attributes.amount', '1250.50')
+            ->assertJsonPath('data.attributes.amount', '-1250.50')
             ->assertJsonPath('data.attributes.direction', TransactionDirectionEnum::EXPENSE->value)
-            ->assertJsonPath('data.attributes.counterparty_id', (string) $counterparty->id)
+            ->assertJsonPath('data.attributes.is_nfc', true)
+            ->assertJsonPath('data.attributes.external_transaction_id', 'ext-1')
+            ->assertJsonPath('data.attributes.card', 'Visa Gold')
+            ->assertJsonPath('data.attributes.state', 'executed')
+            ->assertJsonPath('data.attributes.payment_type', 'payment')
+            ->assertJsonPath('data.attributes.balance_after_transaction', '-300.00')
+            ->assertJsonPath('data.attributes.correspondent_id', (string) $correspondent->id)
             ->assertJsonPath('data.attributes.operation_type_id', (string) $operationType->id)
-            ->assertJsonPath('data.attributes.counterparty.name', 'Пятёрочка')
+            ->assertJsonPath('data.attributes.correspondent.name', 'Пятёрочка')
             ->assertJsonPath('data.attributes.operation_type.key', 'purchase')
-            ->assertJsonPath('data.attributes.occurred_on', '2026-11-27')
-            ->assertJsonPath('data.attributes.occurred_time', '14:30:00');
+            ->assertJsonPath('data.attributes.date', '2026-11-27')
+            ->assertJsonPath('data.attributes.time', '14:30:00');
 
         $this->assertDatabaseHas('finance_transactions', [
             'user_id' => $this->user->id,
-            'counterparty_id' => $counterparty->id,
+            'correspondent_id' => $correspondent->id,
             'operation_type_id' => $operationType->id,
             'direction' => TransactionDirectionEnum::EXPENSE->value,
         ]);
@@ -69,27 +80,25 @@ class TransactionCrudTest extends TestCase
 
     public function test_user_can_list_filter_and_open_own_transaction(): void
     {
-        [$olderCounterparty, $purchase] = $this->dictionaries('Магнит', 'magnit', 'Покупка', 'purchase');
-        $older = Transaction::factory()->create([
+        [$olderCorrespondent, $purchase] = $this->dictionaries('Магнит', 'magnit', 'Покупка', 'purchase');
+        $older = Transaction::factory()->expense()->create([
             'user_id' => $this->user->id,
-            'counterparty_id' => $olderCounterparty->id,
+            'correspondent_id' => $olderCorrespondent->id,
             'operation_type_id' => $purchase->id,
-            'direction' => TransactionDirectionEnum::EXPENSE,
-            'occurred_on' => '2026-11-20',
+            'date' => '2026-11-20',
         ]);
 
-        [$incomeCounterparty, $salary] = $this->dictionaries('ООО Ромашка', 'romashka', 'Зарплата', 'salary');
-        Transaction::factory()->create([
+        [$incomeCorrespondent, $salary] = $this->dictionaries('ООО Ромашка', 'romashka', 'Зарплата', 'salary');
+        Transaction::factory()->income()->create([
             'user_id' => $this->user->id,
-            'counterparty_id' => $incomeCounterparty->id,
+            'correspondent_id' => $incomeCorrespondent->id,
             'operation_type_id' => $salary->id,
-            'direction' => TransactionDirectionEnum::INCOME,
-            'occurred_on' => '2026-11-25',
+            'date' => '2026-11-25',
         ]);
 
         Transaction::factory()->create([
             'user_id' => User::factory(),
-            'occurred_on' => '2026-11-26',
+            'date' => '2026-11-26',
         ]);
 
         $this->actingAs($this->user, 'api')
@@ -97,7 +106,7 @@ class TransactionCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.per_page', 20)
             ->assertJsonPath('meta.has_more', false)
-            ->assertJsonPath('data.0.attributes.counterparty.name', 'ООО Ромашка')
+            ->assertJsonPath('data.0.attributes.correspondent.name', 'ООО Ромашка')
             ->assertJsonCount(2, 'data');
 
         $this->actingAs($this->user, 'api')
@@ -107,7 +116,7 @@ class TransactionCrudTest extends TestCase
             ->assertJsonPath('data.0.attributes.operation_type.key', 'salary');
 
         $this->actingAs($this->user, 'api')
-            ->getJson('/api/v1/finance/transactions?filter[operation_type]=purchase&filter[counterparty]=Маг')
+            ->getJson('/api/v1/finance/transactions?filter[operation_type]=purchase&filter[correspondent]=Маг')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', (string) $older->id);
@@ -115,7 +124,7 @@ class TransactionCrudTest extends TestCase
         $this->actingAs($this->user, 'api')
             ->getJson('/api/v1/finance/transactions/'.$older->id)
             ->assertOk()
-            ->assertJsonPath('data.attributes.counterparty.name', 'Магнит');
+            ->assertJsonPath('data.attributes.correspondent.name', 'Магнит');
     }
 
     public function test_user_can_soft_delete_transaction(): void
@@ -156,29 +165,50 @@ class TransactionCrudTest extends TestCase
             ->assertStatus(405);
     }
 
-    public function test_amount_direction_and_own_dictionaries_are_required(): void
+    public function test_signed_amount_defines_direction(): void
     {
-        [$counterparty, $operationType] = $this->dictionaries('Пятёрочка', 'pyaterochka', 'Покупка', 'purchase');
+        [$correspondent, $operationType] = $this->dictionaries('Пятёрочка', 'pyaterochka', 'Перевод', 'transfer');
 
         $this->actingAs($this->user, 'api')
             ->postJson('/api/v1/finance/transactions', [
-                'counterparty_id' => $counterparty->id,
+                'correspondent_id' => $correspondent->id,
                 'operation_type_id' => $operationType->id,
-                'occurred_on' => '2026-11-27',
+                'date' => '2026-11-27',
             ])
-            ->assertUnprocessable();
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.amount', null)
+            ->assertJsonPath('data.attributes.direction', null);
 
-        $foreign = Counterparty::factory()->create([
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/finance/transactions', [
+                'amount' => '10.00',
+                'correspondent_id' => $correspondent->id,
+                'operation_type_id' => $operationType->id,
+                'date' => '2026-11-28',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.direction', TransactionDirectionEnum::INCOME->value);
+
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/finance/transactions', [
+                'amount' => '0',
+                'correspondent_id' => $correspondent->id,
+                'operation_type_id' => $operationType->id,
+                'date' => '2026-11-29',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('amount');
+
+        $foreign = Correspondent::factory()->create([
             'user_id' => User::factory(),
         ]);
 
         $this->actingAs($this->user, 'api')
             ->postJson('/api/v1/finance/transactions', [
-                'amount' => '10.00',
-                'direction' => TransactionDirectionEnum::EXPENSE->value,
-                'counterparty_id' => $foreign->id,
+                'amount' => '-10.00',
+                'correspondent_id' => $foreign->id,
                 'operation_type_id' => $operationType->id,
-                'occurred_on' => '2026-11-27',
+                'date' => '2026-11-27',
             ])
             ->assertUnprocessable();
     }
@@ -210,15 +240,15 @@ class TransactionCrudTest extends TestCase
     }
 
     /**
-     * @return array{Counterparty, OperationType}
+     * @return array{Correspondent, OperationType}
      */
-    private function dictionaries(string $counterpartyName, string $counterpartyKey, string $operationName, string $operationKey): array
+    private function dictionaries(string $correspondentName, string $correspondentKey, string $operationName, string $operationKey): array
     {
         return [
-            Counterparty::factory()->create([
+            Correspondent::factory()->create([
                 'user_id' => $this->user->id,
-                'name' => $counterpartyName,
-                'key' => $counterpartyKey,
+                'name' => $correspondentName,
+                'key' => $correspondentKey,
             ]),
             OperationType::factory()->create([
                 'user_id' => $this->user->id,

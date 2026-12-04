@@ -67,8 +67,9 @@ enum ContainerAliasEnum: string
     case NOTE = 'notes';
     // FinanceSection
     case FINANCE_TRANSACTION = 'finance_transactions';
-    case FINANCE_COUNTERPARTY = 'finance_counterparties';
+    case FINANCE_CORRESPONDENT = 'finance_correspondents';
     case FINANCE_OPERATION_TYPE = 'finance_operation_types';
+    case FINANCE_BONUS_TRANSACTION = 'finance_bonuses_transactions';
 
     public function getContainerMessage(): string
     {
@@ -118,8 +119,9 @@ enum ContainerAliasEnum: string
             self::STEAM_USER => 'Профиль Steam',
             self::NOTE => 'Заметка',
             self::FINANCE_TRANSACTION => 'Финансовая операция',
-            self::FINANCE_COUNTERPARTY => 'Контрагент',
+            self::FINANCE_CORRESPONDENT => 'Корреспондент',
             self::FINANCE_OPERATION_TYPE => 'Тип операции',
+            self::FINANCE_BONUS_TRANSACTION => 'Бонусная операция',
         };
     }
 

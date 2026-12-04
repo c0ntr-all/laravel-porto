@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Containers\FinanceSection\Transaction\Data\Factories;
 
 use App\Containers\AppSection\User\Models\User;
-use App\Containers\FinanceSection\Counterparty\Models\Counterparty;
+use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
-use App\Containers\FinanceSection\Transaction\Enums\TransactionDirectionEnum;
+use App\Containers\FinanceSection\Transaction\Enums\TransactionStateEnum;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -22,8 +22,8 @@ class TransactionFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'counterparty_id' => function (array $attributes): int {
-                return Counterparty::factory()->create([
+            'correspondent_id' => function (array $attributes): int {
+                return Correspondent::factory()->create([
                     'user_id' => $attributes['user_id'],
                 ])->id;
             },
@@ -32,24 +32,43 @@ class TransactionFactory extends Factory
                     'user_id' => $attributes['user_id'],
                 ])->id;
             },
-            'amount' => fake()->randomFloat(2, 1, 50_000),
-            'direction' => fake()->randomElement(TransactionDirectionEnum::cases()),
-            'occurred_on' => fake()->date(),
-            'occurred_time' => fake()->boolean(70) ? fake()->time('H:i:s') : null,
+            'is_nfc' => false,
+            'external_transaction_id' => null,
+            'card' => null,
+            'amount' => fake()->randomElement([-1, 1]) * fake()->randomFloat(2, 1, 50_000),
+            'state' => TransactionStateEnum::EXECUTED,
+            'payment_type' => null,
+            'balance_after_transaction' => null,
+            'date' => fake()->date(),
+            'time' => fake()->boolean(70) ? fake()->time('H:i:s') : null,
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Transaction $transaction): void {
+            $transaction->refresh();
+        });
     }
 
     public function expense(): static
     {
-        return $this->state(fn (): array => [
-            'direction' => TransactionDirectionEnum::EXPENSE,
+        return $this->state(fn (array $attributes): array => [
+            'amount' => -1 * abs((float) ($attributes['amount'] ?? 10)),
         ]);
     }
 
     public function income(): static
     {
+        return $this->state(fn (array $attributes): array => [
+            'amount' => abs((float) ($attributes['amount'] ?? 10)),
+        ]);
+    }
+
+    public function withoutAmount(): static
+    {
         return $this->state(fn (): array => [
-            'direction' => TransactionDirectionEnum::INCOME,
+            'amount' => null,
         ]);
     }
 }

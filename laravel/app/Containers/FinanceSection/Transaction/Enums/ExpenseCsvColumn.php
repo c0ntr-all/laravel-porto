@@ -7,7 +7,7 @@ namespace App\Containers\FinanceSection\Transaction\Enums;
 enum ExpenseCsvColumn: string
 {
     case DATE = 'date';
-    case COUNTERPARTY = 'counterparty';
+    case CORRESPONDENT = 'correspondent';
     case OPERATION = 'operation';
     case AMOUNT = 'amount';
 
@@ -15,7 +15,7 @@ enum ExpenseCsvColumn: string
     {
         return match ($this) {
             self::DATE => 'Дата',
-            self::COUNTERPARTY => 'Цель',
+            self::CORRESPONDENT => 'Цель',
             self::OPERATION => 'Операция',
             self::AMOUNT => 'Сумма',
         };

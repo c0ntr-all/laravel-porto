@@ -11,7 +11,7 @@ class GetTransactionTask extends ParentTask
 {
     public function run(Transaction $transaction): Transaction
     {
-        $transaction->load(['counterparty', 'operationType']);
+        $transaction->load(['correspondent', 'operationType']);
 
         return $transaction;
     }

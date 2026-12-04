@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Containers\FinanceSection\Transaction\UI\API\Transformers;
 
-use App\Containers\FinanceSection\Counterparty\Models\Counterparty;
+use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
 use League\Fractal\TransformerAbstract;
@@ -15,14 +15,21 @@ class TransactionTransformer extends TransformerAbstract
     {
         return [
             'id' => (string) $transaction->id,
-            'amount' => (string) $transaction->amount,
-            'direction' => $transaction->direction->value,
-            'counterparty_id' => (string) $transaction->counterparty_id,
+            'is_nfc' => $transaction->is_nfc,
+            'external_transaction_id' => $transaction->external_transaction_id,
+            'correspondent_id' => (string) $transaction->correspondent_id,
             'operation_type_id' => (string) $transaction->operation_type_id,
-            'counterparty' => $this->dictionary($transaction->counterparty),
+            'correspondent' => $this->dictionary($transaction->correspondent),
             'operation_type' => $this->dictionary($transaction->operationType),
-            'occurred_on' => $transaction->occurred_on?->format(Transaction::DATE_FORMAT),
-            'occurred_time' => $transaction->formattedTime(),
+            'card' => $transaction->card,
+            'amount' => $transaction->amount,
+            'currency' => $transaction->currency,
+            'direction' => $transaction->direction?->value,
+            'state' => $transaction->state->value,
+            'payment_type' => $transaction->payment_type?->value,
+            'balance_after_transaction' => $transaction->balance_after_transaction,
+            'date' => $transaction->date?->format(Transaction::DATE_FORMAT),
+            'time' => $transaction->formattedTime(),
             'created_at' => $transaction->created_at?->format(Transaction::TIMESTAMP_FORMAT),
             'updated_at' => $transaction->updated_at?->format(Transaction::TIMESTAMP_FORMAT),
         ];
@@ -31,7 +38,7 @@ class TransactionTransformer extends TransformerAbstract
     /**
      * @return array{id: string, name: string, key: string}|null
      */
-    private function dictionary(Counterparty|OperationType|null $model): ?array
+    private function dictionary(Correspondent|OperationType|null $model): ?array
     {
         if ($model === null) {
             return null;

@@ -126,6 +126,8 @@ class OperationTypeCrudTest extends TestCase
             ->getJson('/api/v1/finance/operation-types/'.$foreign->id)
             ->assertNotFound();
 
+        $this->app['auth']->forgetGuards();
+
         $this->getJson('/api/v1/finance/operation-types')->assertUnauthorized();
     }
 }

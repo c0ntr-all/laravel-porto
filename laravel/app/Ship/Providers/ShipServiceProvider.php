@@ -84,8 +84,9 @@ class ShipServiceProvider extends ServiceProvider
             ContainerAliasEnum::STEAM_USER->value => 'App\Containers\GameSection\SteamUser\Models\SteamUser',
             ContainerAliasEnum::NOTE->value => 'App\Containers\NotesSection\Note\Models\Note',
             ContainerAliasEnum::FINANCE_TRANSACTION->value => 'App\Containers\FinanceSection\Transaction\Models\Transaction',
-            ContainerAliasEnum::FINANCE_COUNTERPARTY->value => 'App\Containers\FinanceSection\Counterparty\Models\Counterparty',
+            ContainerAliasEnum::FINANCE_CORRESPONDENT->value => 'App\Containers\FinanceSection\Correspondent\Models\Correspondent',
             ContainerAliasEnum::FINANCE_OPERATION_TYPE->value => 'App\Containers\FinanceSection\OperationType\Models\OperationType',
+            ContainerAliasEnum::FINANCE_BONUS_TRANSACTION->value => 'App\Containers\FinanceSection\BonusTransaction\Models\BonusTransaction',
             // JSON:API resource names that may have been stored as morph types
             'albums' => 'App\Containers\GallerySection\Album\Models\Album',
             'images' => 'App\Containers\GallerySection\Image\Models\Image',

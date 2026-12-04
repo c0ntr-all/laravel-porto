@@ -55,7 +55,7 @@ class ImportExpensesAction extends UseCaseAction
         return response()->json([
             'data' => [
                 'created' => count($result->transactions),
-                'counterparties_created' => $result->counterpartiesCreated,
+                'correspondents_created' => $result->correspondentsCreated,
                 'operation_types_created' => $result->operationTypesCreated,
             ],
             'meta' => [

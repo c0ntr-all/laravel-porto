@@ -84,6 +84,9 @@ services:
         # conf.d stays in the image. public/ is a directory bind so try_files sees index.php.
         volumes:
             - ./laravel/public:/var/www/laravel/public:ro
+            # public/storage is a symlink to this path. Nginx only has public/ mounted,
+            # so the link target must be mounted too or /storage/* 404s.
+            - ./laravel/storage/app/public:/var/www/laravel/storage/app/public:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/usr/share/nginx/images:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images:ro

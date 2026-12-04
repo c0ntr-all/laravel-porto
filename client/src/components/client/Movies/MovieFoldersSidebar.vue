@@ -4,35 +4,6 @@
 
     <q-list class="movie-folders-sidebar__list" padding dense>
       <q-item
-        clickable
-        exact
-        :active="isCatalog"
-        active-class="movie-folders-sidebar__item--active"
-        :to="{ name: 'movies' }"
-      >
-        <q-item-section avatar>
-          <q-icon name="movie" />
-        </q-item-section>
-        <q-item-section>Все фильмы</q-item-section>
-        <q-item-section v-if="movieStore.moviesTotal != null" side>
-          <span class="movie-folders-sidebar__count">{{ movieStore.moviesTotal }}</span>
-        </q-item-section>
-      </q-item>
-
-      <q-item
-        clickable
-        exact
-        :active="isFranchises"
-        active-class="movie-folders-sidebar__item--active"
-        :to="{ name: 'movies-franchises' }"
-      >
-        <q-item-section avatar>
-          <q-icon name="collections_bookmark" />
-        </q-item-section>
-        <q-item-section>Франшизы</q-item-section>
-      </q-item>
-
-      <q-item
         v-for="folder in folderStore.sortedFolders"
         :key="folder.id"
         clickable
@@ -86,7 +57,6 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMovieFolderStore } from 'src/stores/modules/movieFolderStore'
-import { useMovieStore } from 'src/stores/modules/movieStore'
 import { SystemMovieFolderEnum } from 'src/enums/Movie/SystemMovieFolderEnum'
 import {
   isValidMovieFolderName,
@@ -95,11 +65,8 @@ import {
 
 const route = useRoute()
 const folderStore = useMovieFolderStore()
-const movieStore = useMovieStore()
 const folderName = ref('')
 
-const isCatalog = computed(() => route.name === 'movies')
-const isFranchises = computed(() => route.name === 'movies-franchises' || route.name === 'movie-franchise')
 const canCreate = computed(() => isValidMovieFolderName(folderName.value) && !folderStore.isSaving)
 
 function onFolderNameInput(value: string | number | null): void {

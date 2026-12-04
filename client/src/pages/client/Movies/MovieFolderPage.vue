@@ -1,15 +1,20 @@
 <template>
   <MoviesShell>
-    <div class="q-mb-md">
-      <h1 class="movie-folder-page__title">{{ folder?.name || 'Папка' }}</h1>
-      <div class="movie-folder-page__caption">
-        Фильмы в этой папке
-      </div>
-    </div>
+    <template #sidebar>
+      <MovieFoldersSidebar />
+    </template>
 
-    <div class="row justify-end q-mb-md">
+    <header class="movie-folder-page__head">
+      <div>
+        <h1 class="movie-folder-page__title">{{ folder?.name || 'Папка' }}</h1>
+        <div class="movie-folder-page__caption">
+          Фильмы в этой папке
+        </div>
+      </div>
+
       <q-btn-toggle
         v-model="viewMode"
+        class="movie-folder-page__view"
         unelevated
         dense
         no-caps
@@ -27,7 +32,7 @@
           <q-tooltip>Список</q-tooltip>
         </template>
       </q-btn-toggle>
-    </div>
+    </header>
 
     <MoviesPageSkeleton
       v-if="isResolving || (folderStore.isFolderMoviesLoading && !folderStore.folderMovies.length)"
@@ -88,6 +93,7 @@ import { MoviesViewModeEnum } from 'src/enums/Movie/MoviesViewModeEnum'
 import { useMoviesViewMode } from 'src/composables/client/Movies/useMoviesViewMode'
 import MovieCard from 'src/components/client/Movies/MovieCard.vue'
 import MovieCardRow from 'src/components/client/Movies/MovieCardRow.vue'
+import MovieFoldersSidebar from 'src/components/client/Movies/MovieFoldersSidebar.vue'
 import MoviesShell from 'src/components/client/Movies/MoviesShell.vue'
 import MoviesPageSkeleton from 'src/pages/client/Movies/MoviesPageSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
@@ -130,6 +136,19 @@ watch(
 
 <style lang="scss" scoped>
 .movie-folder-page {
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    margin-bottom: 1.25rem;
+  }
+
+  &__view {
+    flex-shrink: 0;
+  }
+
   &__title {
     margin: 0 0 4px;
     font-size: 2rem;

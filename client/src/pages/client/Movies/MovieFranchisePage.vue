@@ -1,5 +1,4 @@
 <template>
-  <MoviesShell>
     <div class="q-mb-md">
       <AppBackButton link="/movies/franchises" text="К франшизам" />
     </div>
@@ -96,14 +95,12 @@
         body="Запись могла быть удалена или недоступна."
       />
     </q-card>
-  </MoviesShell>
 </template>
 
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
 import { useMovieFranchiseStore } from 'src/stores/modules/movieFranchiseStore'
 import { franchiseImageUrl } from 'src/api/mappers/Movie/movie.mapper'
-import MoviesShell from 'src/components/client/Movies/MoviesShell.vue'
 import MovieCardRow from 'src/components/client/Movies/MovieCardRow.vue'
 import MovieCardRowSkeleton from 'src/components/client/Movies/MovieCardRowSkeleton.vue'
 import AppBackButton from 'src/components/default/AppBackButton.vue'

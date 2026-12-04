@@ -1,6 +1,5 @@
 <template>
-  <MoviesShell>
-    <div class="movie-franchises-page">
+  <div class="movie-franchises-page">
       <h1 class="movie-franchises-page__title">Франшизы</h1>
       <p class="movie-franchises-page__caption">
         Общие вселенные и связанные фильмы
@@ -29,14 +28,12 @@
           body="Когда появятся франшизы, они отобразятся здесь."
         />
       </q-card>
-    </div>
-  </MoviesShell>
+  </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted } from 'vue'
 import { useMovieFranchiseStore } from 'src/stores/modules/movieFranchiseStore'
-import MoviesShell from 'src/components/client/Movies/MoviesShell.vue'
 import MovieFranchiseCard from 'src/components/client/Movies/MovieFranchiseCard.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 

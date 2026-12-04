@@ -1,5 +1,23 @@
 <template>
-  <MoviesShell>
+  <MoviesShell wide>
+    <template #sidebar>
+      <MovieFiltersSidebar
+        v-model:search="searchText"
+        v-model:type="typeFilter"
+        v-model:genres="genreFilter"
+        v-model:years="yearFilter"
+        v-model:sort="sortFilter"
+        :type-options="typeOptions"
+        :genre-options="genreOptions"
+        :year-options="yearOptions"
+        :sort-options="sortOptions"
+        :genres-loading="genreStore.isLoading"
+        :has-active-filters="hasActiveFilters"
+        @apply="onFiltersChange"
+        @clear="clearFilters"
+      />
+    </template>
+
   <header class="movies-page__head">
     <div class="movies-page__intro">
       <h1 class="movies-page__title">Все фильмы</h1>
@@ -10,136 +28,28 @@
         Считаем каталог…
       </p>
     </div>
-  </header>
 
-  <div class="movies-toolbar">
-    <q-input
-      v-model="searchText"
-      class="movies-toolbar__search"
-      label="Поиск по названию"
-      outlined
-      dense
-      debounce="400"
-      clearable
-      @update:model-value="onSearch"
-    >
-      <template #prepend>
-        <q-icon name="search" />
-      </template>
-    </q-input>
-
-    <div class="movies-toolbar__actions">
-      <q-btn-toggle
-        v-model="typeFilter"
-        unelevated
-        dense
-        no-caps
-        toggle-color="primary"
-        color="grey-2"
-        text-color="primary"
-        :options="typeOptions"
-        @update:model-value="onTypeChange"
-      />
-
-      <q-btn-toggle
-        v-model="viewMode"
-        unelevated
-        dense
-        no-caps
-        toggle-color="primary"
-        color="grey-2"
-        text-color="primary"
-        :options="viewModeOptions"
-      >
-        <template #tile>
-          <q-icon name="grid_view" size="sm" />
-          <q-tooltip>Плитка</q-tooltip>
-        </template>
-        <template #list>
-          <q-icon name="view_agenda" size="sm" />
-          <q-tooltip>Список</q-tooltip>
-        </template>
-      </q-btn-toggle>
-    </div>
-  </div>
-
-  <div class="movies-filters">
-    <q-select
-      v-model="genreFilter"
-      class="movies-filters__field"
-      label="Жанры"
-      outlined
-      dense
-      multiple
-      use-chips
-      use-input
-      input-debounce="0"
-      emit-value
-      map-options
-      clearable
-      options-dense
-      :options="filteredGenreOptions"
-      :loading="genreStore.isLoading"
-      @filter="filterGenres"
-      @update:model-value="onFiltersChange"
-    >
-      <template #prepend>
-        <q-icon name="category" />
-      </template>
-    </q-select>
-
-    <q-select
-      v-model="yearFilter"
-      class="movies-filters__field"
-      label="Годы"
-      outlined
-      dense
-      multiple
-      use-chips
-      use-input
-      input-debounce="0"
-      emit-value
-      map-options
-      clearable
-      options-dense
-      :options="filteredYearOptions"
-      @filter="filterYears"
-      @update:model-value="onFiltersChange"
-    >
-      <template #prepend>
-        <q-icon name="calendar_month" />
-      </template>
-    </q-select>
-
-    <q-select
-      v-model="sortFilter"
-      class="movies-filters__sort"
-      label="Сортировка"
-      outlined
-      dense
-      emit-value
-      map-options
-      options-dense
-      :options="sortOptions"
-      @update:model-value="onFiltersChange"
-    >
-      <template #prepend>
-        <q-icon name="sort" />
-      </template>
-    </q-select>
-
-    <q-btn
-      v-if="hasActiveFilters"
-      class="movies-filters__clear"
-      flat
+    <q-btn-toggle
+      v-model="viewMode"
+      class="movies-page__view"
+      unelevated
       dense
       no-caps
-      color="primary"
-      icon="filter_alt_off"
-      label="Сбросить"
-      @click="clearFilters"
-    />
-  </div>
+      toggle-color="primary"
+      color="grey-2"
+      text-color="primary"
+      :options="viewModeOptions"
+    >
+      <template #tile>
+        <q-icon name="grid_view" size="sm" />
+        <q-tooltip>Плитка</q-tooltip>
+      </template>
+      <template #list>
+        <q-icon name="view_agenda" size="sm" />
+        <q-tooltip>Список</q-tooltip>
+      </template>
+    </q-btn-toggle>
+  </header>
 
   <MoviesPageSkeleton
     v-if="movieStore.isMoviesLoading && !movieStore.movies.length"
@@ -197,6 +107,7 @@ import { useMoviesViewMode } from 'src/composables/client/Movies/useMoviesViewMo
 import { formatMoviesCount } from 'src/utils/movieLabels'
 import MovieCard from 'src/components/client/Movies/MovieCard.vue'
 import MovieCardRow from 'src/components/client/Movies/MovieCardRow.vue'
+import MovieFiltersSidebar from 'src/components/client/Movies/MovieFiltersSidebar.vue'
 import MoviesShell from 'src/components/client/Movies/MoviesShell.vue'
 import MoviesPageSkeleton from 'src/pages/client/Movies/MoviesPageSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
@@ -221,7 +132,7 @@ const yearFilter = ref<number[]>([...movieStore.listYears])
 const sortFilter = ref(movieStore.listSort || SORT_NEWEST)
 const { viewMode } = useMoviesViewMode()
 
-const typeOptions = [
+const typeOptions: { label: string, value: MovieTypeEnum | 'all' }[] = [
   { label: 'Все', value: 'all' },
   { label: MOVIE_TYPE_LABELS[MovieTypeEnum.MOVIE], value: MovieTypeEnum.MOVIE },
   { label: MOVIE_TYPE_LABELS[MovieTypeEnum.TV_SERIES], value: MovieTypeEnum.TV_SERIES },
@@ -255,9 +166,6 @@ const genreOptions = computed<SelectOption[]>(() => (
     value: genre.id
   }))
 ))
-
-const filteredGenreOptions = ref<SelectOption[]>([])
-const filteredYearOptions = ref<SelectOption[]>([])
 
 const totalLabel = computed(() => {
   if (movieStore.moviesTotal == null) {
@@ -329,38 +237,6 @@ function listParams() {
   }
 }
 
-function filterSelectOptions(
-  needle: string,
-  options: SelectOption[],
-  update: (callback: () => void) => void,
-  target: { value: SelectOption[] }
-): void {
-  update(() => {
-    const query = needle.trim().toLowerCase()
-
-    target.value = query
-      ? options.filter(option => option.label.toLowerCase().includes(query))
-      : options
-  })
-}
-
-function filterGenres(val: string, update: (callback: () => void) => void): void {
-  filterSelectOptions(val, genreOptions.value, update, filteredGenreOptions)
-}
-
-function filterYears(val: string, update: (callback: () => void) => void): void {
-  filterSelectOptions(val, yearOptions.value, update, filteredYearOptions)
-}
-
-function onSearch(value: string | number | null): void {
-  searchText.value = value == null ? '' : String(value)
-  void movieStore.getMovies(listParams())
-}
-
-function onTypeChange(): void {
-  void movieStore.getMovies(listParams())
-}
-
 function onFiltersChange(): void {
   void movieStore.getMovies(listParams())
 }
@@ -375,15 +251,10 @@ function clearFilters(): void {
 void movieStore.getMovies(listParams())
 
 onMounted(() => {
-  filteredGenreOptions.value = genreOptions.value
-  filteredYearOptions.value = yearOptions.value
-
   void folderStore.getFolders()
 
   if (!genreStore.genres.length) {
-    void genreStore.getGenres().then(() => {
-      filteredGenreOptions.value = genreOptions.value
-    })
+    void genreStore.getGenres()
   }
 })
 </script>
@@ -391,7 +262,16 @@ onMounted(() => {
 <style lang="scss" scoped>
 .movies-page {
   &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
     margin-bottom: 1.25rem;
+  }
+
+  &__view {
+    flex-shrink: 0;
   }
 
   &__title {
@@ -411,50 +291,6 @@ onMounted(() => {
     &--muted {
       opacity: 0.75;
     }
-  }
-}
-
-.movies-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 12px;
-
-  &__search {
-    flex: 1 1 260px;
-    max-width: 420px;
-  }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-}
-
-.movies-filters {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 1.25rem;
-
-  &__field {
-    flex: 1 1 220px;
-    min-width: 200px;
-    max-width: 360px;
-  }
-
-  &__sort {
-    flex: 0 1 240px;
-    min-width: 200px;
-  }
-
-  &__clear {
-    margin-top: 2px;
   }
 }
 

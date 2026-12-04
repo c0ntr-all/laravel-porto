@@ -230,10 +230,27 @@ const routes: RouteRecordRaw[] = [{
       name: 'movies',
       props: true
     }, {
+      path: '/movies/mine',
+      component: () => import('pages/client/Movies/MyMoviesPage.vue'),
+      name: 'movies-mine',
+      meta: {
+        title: 'Мои фильмы',
+        icon: 'bookmarks',
+        menu: true,
+        exact: false
+      },
+      children: [{
+        path: 'folders/:id',
+        component: () => import('pages/client/Movies/MovieFolderPage.vue'),
+        name: 'movie-folder',
+        props: true
+      }]
+    }, {
       path: '/movies/folders/:id',
-      component: () => import('pages/client/Movies/MovieFolderPage.vue'),
-      name: 'movie-folder',
-      props: true
+      redirect: to => ({
+        name: 'movie-folder',
+        params: { id: to.params.id }
+      })
     }, {
       path: '/movies/persons/:id',
       component: () => import('pages/client/Movies/MoviePersonPage.vue'),

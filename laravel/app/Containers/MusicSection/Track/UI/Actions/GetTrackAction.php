@@ -12,7 +12,16 @@ class GetTrackAction extends BaseAction
 {
     public function handle(Track $track): Track
     {
-        return $track->load(['tags', 'artists', 'rate', 'album']);
+        $userId = auth()->id();
+
+        $track->load(['tags', 'artists', 'rate', 'album.albumType']);
+        $track->loadCount([
+            'history as plays_count' => function ($query) use ($userId): void {
+                $query->where('user_id', $userId);
+            },
+        ]);
+
+        return $track;
     }
 
     public function asController(Track $track, GetRequest $request): JsonResponse

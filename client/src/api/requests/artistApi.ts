@@ -25,6 +25,14 @@ export const artistApi = {
 
     return response.data
   },
+  async getSimilarArtists(id: string): Promise<IJsonApiResponse> {
+    const response = await api.get(`v1/music/artists/${id}/similar`, {
+      params: { include: 'tags' }
+    })
+
+    return response.data
+  },
+
   async getArtist(id: string): Promise<IJsonApiResponse> {
     const response = await api.get(`v1/music/artists/${id}`)
 
@@ -73,11 +81,13 @@ export const artistApi = {
     query?: {
       cursor?: string | null
       rate?: number[]
+      name?: string
       sort?: string
     }
   ): Promise<IJsonApiResponse> {
     const filters = buildFilterForUrl({
-      rate: query?.rate
+      rate: query?.rate,
+      name: query?.name
     })
     const response = await api.get(
       filters

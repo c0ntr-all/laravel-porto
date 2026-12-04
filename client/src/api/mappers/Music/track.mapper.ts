@@ -99,6 +99,7 @@ export function normalizeTrack(
     artist: formatTrackArtist({ ...raw, artists }, fallbackArtist),
     path: raw.path == null || raw.path === '' ? null : String(raw.path),
     fix_note: raw.fix_note == null || raw.fix_note === '' ? null : String(raw.fix_note),
+    plays_count: raw.plays_count == null ? undefined : Number(raw.plays_count),
     album: albumRaw
       ? {
           id: String(albumRaw.id),

@@ -1,6 +1,20 @@
 <template>
   <div>
     <div class="artist-tracks-toolbar q-mb-md">
+      <q-input
+        v-model="search"
+        class="artist-tracks-toolbar__search"
+        dense
+        outlined
+        clearable
+        debounce="400"
+        placeholder="Поиск трека"
+      >
+        <template #prepend>
+          <q-icon name="search" />
+        </template>
+      </q-input>
+
       <MusicTrackRateFilter
         class="artist-tracks-toolbar__rates"
         :model-value="catalog.artistTrackListRates"
@@ -66,14 +80,16 @@
       <AppNoResultsPlug
         v-else
         title="No tracks found"
-        body="Try another rating filter or clear the filter"
+        :body="search.trim()
+          ? 'По этому запросу треков нет'
+          : 'Try another rating filter or clear the filter'"
       />
     </q-card>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useMusicCatalogStore } from 'src/stores/modules/musicCatalogStore'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
 import MusicTrackCard from 'src/components/client/Music/MusicTrackCard.vue'
@@ -90,6 +106,7 @@ const props = defineProps<{
 const catalog = useMusicCatalogStore()
 const musicPlayer = useMusicPlayer()
 const trackActions = ['addToPlaylist']
+const search = ref(catalog.artistTrackListSearch)
 
 const isRateAsc = computed(() => (
   catalog.artistTrackListSortField === 'rate' && !catalog.artistTrackListSortDesc
@@ -130,8 +147,23 @@ const playTrack = (track: ITrack) => {
 }
 
 watch(() => props.artistId, () => {
-  loadTracks()
+  if (search.value) {
+    search.value = ''
+    return
+  }
+
+  void catalog.getArtistTracks(props.artistId, {
+    search: '',
+    fallbackArtist: props.artistName
+  })
 }, { immediate: true })
+
+watch(search, (value) => {
+  void catalog.getArtistTracks(props.artistId, {
+    search: value.trim(),
+    fallbackArtist: props.artistName
+  })
+})
 </script>
 
 <style lang="scss" scoped>
@@ -143,6 +175,11 @@ watch(() => props.artistId, () => {
   padding: 10px 12px;
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.03);
+
+  &__search {
+    flex: 1 1 220px;
+    min-width: 180px;
+  }
 
   &__rates {
     flex: 1 1 auto;

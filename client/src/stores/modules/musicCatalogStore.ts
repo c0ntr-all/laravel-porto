@@ -19,6 +19,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
   const isArtistTracksLoading = ref(false)
   const isArtistTracksLoadingMore = ref(false)
   const artistTrackListRates = ref<number[]>([])
+  const artistTrackListSearch = ref('')
   const artistTrackListSortField = ref<TrackSortField>('created_at')
   const artistTrackListSortDesc = ref(true)
   const artistTrackListRequest = createListRequest()
@@ -77,6 +78,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
       append?: boolean
       fallbackArtist?: string
       rates?: number[]
+      search?: string
       sortField?: TrackSortField
       sortDesc?: boolean
     }
@@ -89,6 +91,10 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
 
     if (options && 'rates' in options) {
       artistTrackListRates.value = [...(options.rates ?? [])]
+    }
+
+    if (options && 'search' in options) {
+      artistTrackListSearch.value = options.search?.trim() ?? ''
     }
 
     if (options?.sortField) {
@@ -119,6 +125,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
         const response = await artistApi.getArtistTracks(id, {
           cursor: append ? artistTracksCursor.value : null,
           rate: artistTrackListRates.value,
+          name: artistTrackListSearch.value || undefined,
           sort: `${artistTrackListSortDesc.value ? '-' : ''}${artistTrackListSortField.value}`
         })
 
@@ -300,6 +307,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
     isArtistTracksLoading,
     isArtistTracksLoadingMore,
     artistTrackListRates,
+    artistTrackListSearch,
     artistTrackListSortField,
     artistTrackListSortDesc,
     artists,

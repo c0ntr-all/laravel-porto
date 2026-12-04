@@ -86,7 +86,7 @@
 
     <q-page-container>
       <q-page class="q-pa-lg">
-        <div class="text-h4 q-mb-lg">{{ $route.meta?.title || defaultTitleText }}</div>
+        <div v-if="pageTitle" class="text-h4 q-mb-lg">{{ pageTitle }}</div>
         <router-view />
       </q-page>
     </q-page-container>
@@ -94,7 +94,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from 'src/stores/modules/userStore'
 import { useNotificationsRealtime } from 'src/composables/useNotificationsRealtime'
@@ -117,6 +117,13 @@ useNotificationsRealtime()
 useRouteAccess()
 
 const defaultTitleText = 'No title for route'
+const pageTitle = computed(() => {
+  if ($route.meta?.hidePageTitle) {
+    return ''
+  }
+
+  return $route.meta?.title || defaultTitleText
+})
 const defaultIcon = 'label'
 
 const sidebarLink = (item: SidebarMenuItem) => (

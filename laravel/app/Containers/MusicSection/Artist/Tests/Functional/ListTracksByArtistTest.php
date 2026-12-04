@@ -40,6 +40,30 @@ class ListTracksByArtistTest extends TestCase
         $this->assertNotContains($coalesceTrack->id, $ids);
     }
 
+    public function test_artist_tracks_can_be_filtered_by_name(): void
+    {
+        $user = User::factory()->create();
+        $artist = $this->makeArtist($user, 'Metallica', 'F:\\Music\\Metallica');
+        $album = $this->makeAlbum('Kill Em All', 'F:\\Music\\Metallica\\Kill Em All');
+        $album->artists()->attach($artist->id);
+
+        $battery = $this->makeTrack($album, 'Battery', 1);
+        $one = $this->makeTrack($album, 'One', 2);
+        $battery->artists()->sync([
+            $artist->id => ['is_author' => true, 'role' => TrackArtistRoleEnum::Primary->value],
+        ]);
+        $one->artists()->sync([
+            $artist->id => ['is_author' => true, 'role' => TrackArtistRoleEnum::Primary->value],
+        ]);
+
+        $response = $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/artists/'.$artist->id.'/tracks?filter[name]=Batt');
+
+        $response->assertOk();
+        $ids = collect($response->json('data'))->pluck('id')->map(static fn (mixed $id) => (int) $id)->all();
+        $this->assertSame([$battery->id], $ids);
+    }
+
     public function test_featured_tracks_are_listed_and_can_be_filtered_by_role(): void
     {
         $user = User::factory()->create();

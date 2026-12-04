@@ -95,6 +95,11 @@
       </q-tab-panel>
 
       <q-tab-panel name="similar" class="q-pa-none">
+        <MusicArtistTabSimilar
+          v-if="tab === 'similar'"
+          :artist-id="artist.id"
+          :has-tags="artist.tags.length > 0"
+        />
       </q-tab-panel>
     </q-tab-panels>
   </template>
@@ -112,6 +117,7 @@ import { storeToRefs } from 'pinia'
 import { useMusicCatalogStore } from 'src/stores/modules/musicCatalogStore'
 import ArtistTabAlbums from 'src/components/client/Music/MusicArtistTabAlbums.vue'
 import MusicArtistTabTracks from 'src/components/client/Music/MusicArtistTabTracks.vue'
+import MusicArtistTabSimilar from 'src/components/client/Music/MusicArtistTabSimilar.vue'
 import ArtistPageSkeleton from 'src/pages/client/Music/ArtistPageSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'

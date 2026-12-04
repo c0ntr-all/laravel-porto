@@ -27,6 +27,7 @@ export interface ITrack {
   album?: ITrackAlbum | null
   path?: string | null
   fix_note?: string | null
+  plays_count?: number
 }
 
 export interface ITrackWriteDto {

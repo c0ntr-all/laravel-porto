@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Ship\Providers;
 
 use App\Containers\AppSection\Attachment\Providers\AttachmentServiceProvider;
+use App\Containers\MusicSection\Artist\Providers\ArtistServiceProvider;
 use App\Containers\AppSection\Authentication\Providers\AuthServiceProvider;
 use App\Containers\AppSection\Authentication\Providers\JwtServiceProvider;
 use App\Ship\Enums\ContainerAliasEnum;
@@ -36,6 +37,7 @@ class ShipServiceProvider extends ServiceProvider
         \App\Containers\MovieSection\Folder\Providers\FolderServiceProvider::class,
         \App\Containers\GameSection\Import\Providers\ImportServiceProvider::class,
         \App\Containers\GameSection\Steam\Providers\SteamWebApiServiceProvider::class,
+        ArtistServiceProvider::class,
     ];
 
     /**

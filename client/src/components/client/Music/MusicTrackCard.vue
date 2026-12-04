@@ -37,9 +37,13 @@
         </div>
         <div class="music-track__info">
           <div class="music-track__title">
-            <div class="music-track__name">
+            <router-link
+              class="music-track__name music-track__name-link"
+              :to="{ name: 'music-track', params: { id: track.id } }"
+              @click.stop
+            >
               <MusicTrackName :name="track.name" :credits="track.credits" />
-            </div>
+            </router-link>
             <div class="music-track__artist">
               <template v-if="trackArtists.length">
                 <template v-for="(artist, index) in trackArtists" :key="artist.id">
@@ -596,6 +600,16 @@ watch(playlistSearch, (value) => {
     line-height: 16px;
     text-overflow: ellipsis;
     overflow: hidden;
+  }
+
+  &__name-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 
   &__seek {

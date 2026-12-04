@@ -32,6 +32,9 @@ class TrackTransformer extends TransformerAbstract
             'path' => $track->path,
             'fix_note' => $track->fix_note,
             'rate' => $track->rate->first()?->rate ?? 0,
+            'plays_count' => $track->offsetExists('plays_count')
+                ? (int) $track->getAttribute('plays_count')
+                : null,
         ];
     }
 

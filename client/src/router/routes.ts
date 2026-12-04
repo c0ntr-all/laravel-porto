@@ -103,6 +103,9 @@ const routes: RouteRecordRaw[] = [{
       component: () => import('pages/client/Music/MusicPage.vue'),
       name: 'music',
       redirect: { name: 'music-artists' },
+      meta: {
+        hidePageTitle: true
+      },
       children: [{
         path: 'tracks',
         name: 'music-tracks',
@@ -168,6 +171,14 @@ const routes: RouteRecordRaw[] = [{
         name: 'artist-similar',
         props: true
       }]
+    }, {
+      path: 'tracks/:id',
+      name: 'music-track',
+      component: () => import('pages/client/Music/TrackDialogPage.vue'),
+      props: true,
+      meta: {
+        hidePageTitle: true
+      }
     }, {
       path: '/music/albums/:id',
       component: () => import('pages/client/Music/AlbumPage.vue'),

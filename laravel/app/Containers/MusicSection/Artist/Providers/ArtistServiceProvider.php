@@ -2,26 +2,14 @@
 
 namespace App\Containers\MusicSection\Artist\Providers;
 
+use App\Containers\MusicSection\Artist\Contracts\SimilarArtistsAlgorithm;
+use App\Containers\MusicSection\Artist\Tasks\FindArtistsWithSameTagSetTask;
 use Illuminate\Support\ServiceProvider;
 
 class ArtistServiceProvider extends ServiceProvider
 {
-    public function register()
+    public function register(): void
     {
-    }
-
-    public function boot()
-    {
-        $this->registerRoutes();
-    }
-
-    /**
-     * @return void
-     */
-    protected function registerRoutes(): void
-    {
-        $this->loadRoutesFrom(
-            path: __DIR__ . '/../Routes/Api/v1.php',
-        );
+        $this->app->bind(SimilarArtistsAlgorithm::class, FindArtistsWithSameTagSetTask::class);
     }
 }

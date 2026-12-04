@@ -79,6 +79,17 @@ class Image extends ActivityLoggableModel
         'taken_at' => 'datetime',
     ];
 
+    public function resolveRouteBinding($value, $field = null): ?static
+    {
+        if ($field !== null) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        $image = $this->whereIdOrUuid((string) $value)->first();
+
+        return $image instanceof self ? $image : null;
+    }
+
     public function album(): BelongsTo
     {
         return $this->belongsTo(Album::class);

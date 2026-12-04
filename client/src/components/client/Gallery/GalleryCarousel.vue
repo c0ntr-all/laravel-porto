@@ -284,11 +284,13 @@ function goNext(): void {
 }
 
 async function saveDescription(value: string | null): Promise<void> {
-  if (!currentSlide.value) {
+  const slide = currentSlide.value
+  if (!slide) {
     return
   }
 
-  await galleryStore.updateMediaDescription(currentSlide.value, value)
+  await galleryStore.updateMediaDescription(slide, value)
+  slide.description = value
 }
 
 function updateViewport(): void {

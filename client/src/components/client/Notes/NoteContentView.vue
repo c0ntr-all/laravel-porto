@@ -10,6 +10,13 @@
     >
       Нет текста
     </p>
+
+    <GalleryCarousel
+      v-if="slides.length"
+      v-model="galleryOpen"
+      v-model:current-slide-id="currentSlideId"
+      :slides="slides"
+    />
   </div>
 </template>
 
@@ -17,6 +24,9 @@
 import { computed, h, type VNode } from 'vue'
 import { RouterLink } from 'vue-router'
 import { INoteLink } from 'src/types'
+import GalleryCarousel from 'src/components/client/Gallery/GalleryCarousel.vue'
+import { useNoteGalleryViewer } from 'src/composables/client/Notes/useNoteGalleryViewer'
+import { galleryImageKey } from 'src/utils/Notes/noteGalleryImage'
 
 const props = defineProps<{
   content: string | null
@@ -47,10 +57,21 @@ const CALLOUT_CLASSES = new Set([
 type NodeChild = VNode | string
 
 const hasContent = computed(() => (props.content ?? '').trim() !== '')
+const {
+  open: galleryOpen,
+  currentSlideId,
+  slides,
+  show: showGalleryImage
+} = useNoteGalleryViewer()
 
-const body = computed(() => renderHtml(props.content ?? '', props.wikiLinks, (label) => {
-  emit('create-unresolved', label)
-}))
+const body = computed(() => renderHtml(
+  props.content ?? '',
+  props.wikiLinks,
+  (label) => emit('create-unresolved', label),
+  (galleryId) => {
+    void showGalleryImage(props.content ?? '', galleryId)
+  }
+))
 
 function labelKey (value: string): string {
   return value.trim().toLocaleLowerCase()
@@ -84,6 +105,12 @@ function safeUrl (value: string, allowMailto: boolean): string | null {
 function safeStyle (value: string | null): string | null {
   if (!value || /url\s*\(|expression\s*\(|javascript:/i.test(value)) return null
   return value
+}
+
+function pixelAttr (value: string | null): string | null {
+  const text = value?.trim() ?? ''
+  if (!/^[1-9]\d{0,3}$/.test(text)) return null
+  return text
 }
 
 function safeClass (value: string | null): string | null {
@@ -136,17 +163,27 @@ function renderText (text: string, links: INoteLink[], onMissing: (label: string
   return nodes
 }
 
-function renderChildren (node: Node, links: INoteLink[], onMissing: (label: string) => void): NodeChild[] {
+function renderChildren (
+  node: Node,
+  links: INoteLink[],
+  onMissing: (label: string) => void,
+  onImage: (galleryId: string | null) => void
+): NodeChild[] {
   const children: NodeChild[] = []
 
   node.childNodes.forEach((child) => {
-    children.push(...renderNode(child, links, onMissing))
+    children.push(...renderNode(child, links, onMissing, onImage))
   })
 
   return children
 }
 
-function renderNode (node: Node, links: INoteLink[], onMissing: (label: string) => void): NodeChild[] {
+function renderNode (
+  node: Node,
+  links: INoteLink[],
+  onMissing: (label: string) => void,
+  onImage: (galleryId: string | null) => void
+): NodeChild[] {
   if (node.nodeType === Node.TEXT_NODE) {
     return renderText(node.textContent ?? '', links, onMissing)
   }
@@ -155,7 +192,7 @@ function renderNode (node: Node, links: INoteLink[], onMissing: (label: string) 
 
   const element = node as Element
   const tag = element.tagName.toLowerCase()
-  const children = renderChildren(element, links, onMissing)
+  const children = renderChildren(element, links, onMissing, onImage)
 
   if (!SAFE_TAGS.has(tag)) return children
   if (tag === 'br' || tag === 'hr') return [h(tag)]
@@ -164,7 +201,21 @@ function renderNode (node: Node, links: INoteLink[], onMissing: (label: string) 
     const src = safeUrl(element.getAttribute('src') ?? '', false)
     if (!src) return []
     const alt = element.getAttribute('alt') ?? ''
-    return [h('img', { src, alt })]
+    const attrs: Record<string, string> = { src, alt }
+    const width = pixelAttr(element.getAttribute('width'))
+    const height = pixelAttr(element.getAttribute('height'))
+    if (width) attrs.width = width
+    if (height) attrs.height = height
+    const style = safeStyle(element.getAttribute('style'))
+    if (style) attrs.style = style
+    if (element.closest('a')) return [h('img', attrs)]
+
+    return [h('button', {
+      type: 'button',
+      class: 'note-content__zoom',
+      'aria-label': alt || 'Открыть изображение',
+      onClick: () => onImage(galleryImageKey(element.getAttribute('data-gallery-id'), src))
+    }, [h('img', attrs)])]
   }
 
   const attrs: Record<string, string> = {}
@@ -194,9 +245,14 @@ function renderNode (node: Node, links: INoteLink[], onMissing: (label: string) 
   return [h(tag, attrs, children)]
 }
 
-function renderHtml (html: string, links: INoteLink[], onMissing: (label: string) => void): VNode {
+function renderHtml (
+  html: string,
+  links: INoteLink[],
+  onMissing: (label: string) => void,
+  onImage: (galleryId: string | null) => void
+): VNode {
   const parsed = new DOMParser().parseFromString(html, 'text/html')
-  return h('div', { class: 'note-content__html' }, renderChildren(parsed.body, links, onMissing))
+  return h('div', { class: 'note-content__html' }, renderChildren(parsed.body, links, onMissing, onImage))
 }
 </script>
 
@@ -216,7 +272,18 @@ function renderHtml (html: string, links: INoteLink[], onMissing: (label: string
     margin: 0 0 0.7em;
   }
 
-  :deep(img) {
+  :deep(.note-content__zoom) {
+    display: inline-block;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: 0;
+    cursor: zoom-in;
+  }
+
+  :deep(img:not([width][height])) {
     max-width: 100%;
     height: auto;
   }

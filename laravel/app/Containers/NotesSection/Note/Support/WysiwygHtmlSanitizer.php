@@ -35,7 +35,7 @@ final class WysiwygHtmlSanitizer
     private const ATTRIBUTES = [
         'a' => ['href', 'target'],
         'font' => ['color', 'face', 'size'],
-        'img' => ['alt', 'height', 'src', 'width'],
+        'img' => ['alt', 'data-gallery-id', 'height', 'src', 'width'],
     ];
 
     /**
@@ -170,7 +170,7 @@ final class WysiwygHtmlSanitizer
                 continue;
             }
 
-            $value = $this->sanitizeAttribute($name, (string) $attribute->nodeValue);
+            $value = $this->sanitizeAttribute($tag, $name, (string) $attribute->nodeValue);
             if ($value === null) {
                 $remove[] = $attribute->nodeName;
 
@@ -191,7 +191,7 @@ final class WysiwygHtmlSanitizer
         }
     }
 
-    private function sanitizeAttribute(string $name, string $value): ?string
+    private function sanitizeAttribute(string $tag, string $name, string $value): ?string
     {
         return match ($name) {
             'href' => $this->safeUrl($value, allowMailto: true),
@@ -200,12 +200,13 @@ final class WysiwygHtmlSanitizer
                 ? strtolower(trim($value))
                 : null,
             'alt' => $this->plainText($value, 500),
-            'style' => $this->safeStyle($value),
+            'style' => $this->safeStyle($value, $tag),
             'class' => $this->safeClass($value),
             'color' => $this->safeColor($value),
             'face' => self::FONT_FACES[strtolower(trim($value))] ?? null,
             'size' => preg_match('/^[1-7]$/', trim($value)) === 1 ? trim($value) : null,
-            'width', 'height' => preg_match('/^\d{1,4}$/', trim($value)) === 1 ? trim($value) : null,
+            'width', 'height' => $this->pixelAttribute($value),
+            'data-gallery-id' => $this->galleryImageId($value),
             default => null,
         };
     }
@@ -241,7 +242,7 @@ final class WysiwygHtmlSanitizer
         return in_array($scheme, $allowed, true) ? $url : null;
     }
 
-    private function safeStyle(string $style): ?string
+    private function safeStyle(string $style, string $tag): ?string
     {
         $kept = [];
 
@@ -265,10 +266,64 @@ final class WysiwygHtmlSanitizer
                 if ($color !== null) {
                     $kept[] = $property.': '.$color;
                 }
+
+                continue;
+            }
+
+            if ($tag === 'img' && in_array($property, ['width', 'height'], true)) {
+                $pixels = $this->pixelDeclaration($normalized);
+                if ($pixels !== null) {
+                    $kept[] = $property.': '.$pixels;
+                }
             }
         }
 
         return $kept === [] ? null : implode('; ', $kept);
+    }
+
+    private function galleryImageId(string $value): ?string
+    {
+        $value = trim($value);
+
+        if (preg_match('/^\d{1,20}$/', $value) === 1) {
+            return $value;
+        }
+
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) === 1) {
+            return strtolower($value);
+        }
+
+        return null;
+    }
+
+    private function pixelAttribute(string $value): ?string
+    {
+        $number = $this->pixel($value);
+
+        return $number === null ? null : (string) $number;
+    }
+
+    private function pixelDeclaration(string $value): ?string
+    {
+        if (preg_match('/^(\d{1,4})px$/', $value, $matches) !== 1) {
+            return null;
+        }
+
+        $number = $this->pixel($matches[1]);
+
+        return $number === null ? null : $number.'px';
+    }
+
+    private function pixel(string $value): ?int
+    {
+        $value = trim($value);
+        if (preg_match('/^\d{1,4}$/', $value) !== 1) {
+            return null;
+        }
+
+        $number = (int) $value;
+
+        return $number >= 1 ? $number : null;
     }
 
     private function safeClass(string $value): ?string

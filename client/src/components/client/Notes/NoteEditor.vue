@@ -157,6 +157,11 @@
           multiple
           @change="onImages"
         >
+        <EditorElementDialogHost
+          :content="editorContent"
+          :definitions="noteEditorElements"
+          @applied="onElementEdited"
+        />
       </div>
       <p
         v-if="imageUploading"
@@ -186,7 +191,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { QEditor, QEditorCommand } from 'quasar'
 import { galleryApi } from 'src/api/requests/galleryApi'
 import { mapGalleryAlbumsResponse, mapGalleryMediaUploadResponse } from 'src/api/mappers/gallery.mapper'
@@ -195,6 +200,8 @@ import { handleApiError } from 'src/utils/jsonapi'
 import { galleryUploadUrl, resolveMediaUrl } from 'src/utils/gallery'
 import NoteContentView from 'src/components/client/Notes/NoteContentView.vue'
 import NoteLinksPanel from 'src/components/client/Notes/NoteLinksPanel.vue'
+import EditorElementDialogHost from 'src/components/client/Notes/editor/EditorElementDialogHost.vue'
+import { noteEditorElements } from 'src/components/client/Notes/editor/noteEditorElements'
 
 const props = defineProps<{
   note: INote
@@ -248,6 +255,7 @@ const imageUploading = ref(false)
 const editorRef = ref<QEditor | null>(null)
 const frameRef = ref<HTMLElement | null>(null)
 const imageInput = ref<HTMLInputElement | null>(null)
+const editorContent = shallowRef<HTMLElement | null>(null)
 const tableControls = ref<TableBox | null>(null)
 
 let chromeContent: HTMLElement | null = null
@@ -393,8 +401,9 @@ async function onImages (event: Event): Promise<void> {
         throw new Error('Сервер не вернул адрес изображения')
       }
 
+      const galleryId = image?.id ? ` data-gallery-id="${escapeAttr(image.id)}"` : ''
       insertBlock(
-        `<img data-note-insert="1" src="${escapeAttr(src)}" alt="${escapeAttr(imageAlt(file.name))}">`,
+        `<img data-note-insert="1"${galleryId} src="${escapeAttr(src)}" alt="${escapeAttr(imageAlt(file.name))}">`,
         'after'
       )
     }
@@ -510,11 +519,16 @@ function syncEditor (content: HTMLElement): void {
   content.dispatchEvent(new InputEvent('input', { bubbles: true }))
 }
 
+function onElementEdited (): void {
+  if (chromeContent) syncEditor(chromeContent)
+}
+
 function bindEditorChrome (): void {
   const content = editorRef.value?.getContentEl()
   if (!(content instanceof HTMLElement) || chromeContent === content) return
   unbindEditorChrome()
   chromeContent = content
+  editorContent.value = content
   content.addEventListener('keydown', onEditorKeydown, true)
   content.addEventListener('keyup', refreshTableControls)
   content.addEventListener('mouseup', refreshTableControls)
@@ -533,6 +547,7 @@ function unbindEditorChrome (): void {
   }
   const content = chromeContent
   chromeContent = null
+  editorContent.value = null
   activeTable = null
   hoveredTable = null
   pointerOnPlus = false
@@ -777,6 +792,10 @@ function submit (): void {
   }
 
   :deep(.note-editor__content img) {
+    cursor: pointer;
+  }
+
+  :deep(.note-editor__content img:not([width][height])) {
     max-width: 100%;
     height: auto;
   }

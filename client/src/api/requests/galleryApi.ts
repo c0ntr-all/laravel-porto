@@ -17,6 +17,14 @@ export const galleryApi = {
     return response.data
   },
 
+  async getImage(id: string): Promise<IJsonApiResponse> {
+    const response = await api.get(`v1/gallery/images/${id}`, {
+      params: { include: 'tags' }
+    })
+
+    return response.data
+  },
+
   async getAlbum(id: string): Promise<IJsonApiResponse> {
     const response = await api.get(`v1/gallery/albums/${id}`, {
       params: { include: 'images.tags,videos.tags,user' }

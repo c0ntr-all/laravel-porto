@@ -76,6 +76,48 @@ class WysiwygHtmlSanitizerTest extends TestCase
         $this->assertStringContainsString('<td>', strtolower($clean));
     }
 
+    public function test_keeps_image_pixel_size_and_drops_unsafe_size(): void
+    {
+        $clean = $this->sanitizer->sanitize(
+            '<img src="https://example.com/a.jpg" alt="Фото" width="320" height="180" style="width: 320px; height: 180px; background-image: url(https://evil)">'
+        );
+
+        $this->assertNotNull($clean);
+        $this->assertStringContainsString('width="320"', $clean);
+        $this->assertStringContainsString('height="180"', $clean);
+        $this->assertStringContainsString('width: 320px', $clean);
+        $this->assertStringContainsString('height: 180px', $clean);
+        $this->assertStringNotContainsString('url(', strtolower($clean));
+
+        $bad = $this->sanitizer->sanitize(
+            '<img src="https://example.com/a.jpg" width="100%" height="0" style="width: 10vw; height: expression(alert(1))">'
+        );
+
+        $this->assertNotNull($bad);
+        $lower = strtolower($bad);
+        $this->assertStringNotContainsString('width=', $lower);
+        $this->assertStringNotContainsString('height=', $lower);
+        $this->assertStringNotContainsString('style', $lower);
+        $this->assertStringNotContainsString('expression', $lower);
+    }
+
+    public function test_keeps_gallery_image_id_and_drops_unsafe_values(): void
+    {
+        $clean = $this->sanitizer->sanitize(
+            '<img src="https://example.com/a.jpg" data-gallery-id="15" alt="Фото">'
+        );
+
+        $this->assertNotNull($clean);
+        $this->assertStringContainsString('data-gallery-id="15"', $clean);
+
+        $bad = $this->sanitizer->sanitize(
+            '<img src="https://example.com/a.jpg" data-gallery-id="javascript:alert(1)">'
+        );
+
+        $this->assertNotNull($bad);
+        $this->assertStringNotContainsString('data-gallery-id', strtolower($bad));
+    }
+
     public function test_null_and_blank_content_stay_empty(): void
     {
         $this->assertNull($this->sanitizer->sanitize(null));

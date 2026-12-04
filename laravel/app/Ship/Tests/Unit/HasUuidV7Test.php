@@ -37,5 +37,7 @@ class HasUuidV7Test extends TestCase
         $this->assertSame('7', $image->uuid[14]);
         $this->assertTrue(Str::isUuid($album->uuid));
         $this->assertEquals($image->id, Image::query()->whereIdOrUuid($image->uuid)->value('id'));
+        $this->assertTrue($image->is($image->resolveRouteBinding($image->uuid)));
+        $this->assertTrue($image->is($image->resolveRouteBinding((string) $image->id)));
     }
 }

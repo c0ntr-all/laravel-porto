@@ -16,14 +16,14 @@
           filled
           dense
         />
-        <q-input
-          v-model="model.description"
-          label="Description"
-          type="textarea"
-          filled
-          dense
-          autogrow
-        />
+        <div>
+          <div class="text-caption text-grey-8 q-mb-xs">Description</div>
+          <q-editor
+            v-model="model.description"
+            min-height="8rem"
+            :toolbar="editorToolbar"
+          />
+        </div>
         <q-select
           v-model="model.group_id"
           :options="groupOptions"
@@ -116,6 +116,23 @@ const canSubmit = computed(() => (
   Boolean(model.name.trim() && (model.group_id || model.parent_id || props.parent))
 ))
 
+const editorToolbar = [
+  ['bold', 'italic', 'underline'],
+  ['unordered', 'ordered'],
+  ['link'],
+  ['undo', 'redo']
+]
+
+const descriptionPayload = (html: string): string | null => {
+  const text = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  return text ? html : null
+}
+
 watch(() => [props.modelValue, props.tag, props.parent] as const, ([open]) => {
   if (!open) {
     return
@@ -146,7 +163,7 @@ const toId = (value: string | null): number | null => (
 const payload = (): IMusicTagWriteDto => ({
   name: model.name.trim(),
   slug: model.slug.trim() || null,
-  description: model.description.trim() || null,
+  description: descriptionPayload(model.description),
   group_id: toId(model.group_id),
   parent_id: toId(props.parent?.id ?? model.parent_id),
   is_active: model.is_active
@@ -165,7 +182,7 @@ const submit = async () => {
 
 <style lang="scss" scoped>
 .tag-dialog {
-  min-width: 480px;
+  min-width: 560px;
   width: 100%;
 }
 </style>

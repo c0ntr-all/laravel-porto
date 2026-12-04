@@ -54,7 +54,8 @@ export const trackApi = {
       tags_nested: query?.tags?.length
         ? (query.tags_nested ? '1' : '0')
         : undefined,
-      rate: query?.rate
+      rate: query?.rate,
+      needs_fix: query?.needs_fix ? '1' : undefined
     })
     const response = await api.get(
       filters ? `v1/music/tracks?include=artists,album,tags&${filters}` : 'v1/music/tracks?include=artists,album,tags',

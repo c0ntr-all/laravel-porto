@@ -5,6 +5,7 @@ namespace App\Containers\MusicSection\Album\Data\Repositories;
 use App\Containers\MusicSection\Album\Data\DTO\CreateAlbumDto;
 use App\Containers\MusicSection\Album\Data\DTO\UpdateAlbumDto;
 use App\Containers\MusicSection\Album\Data\Filters\AlbumNameFilter;
+use App\Containers\MusicSection\FixNote\Data\Filters\NeedsFixFilter;
 use App\Containers\MusicSection\Album\Models\Album;
 use App\Containers\MusicSection\Album\Models\AlbumType;
 use App\Containers\MusicSection\Artist\Models\Artist;
@@ -215,6 +216,7 @@ class AlbumRepository
             }),
             AllowedFilter::exact('album_type_id'),
             AllowedFilter::exact('parent_id'),
+            AllowedFilter::custom('needs_fix', new NeedsFixFilter()),
             $this->hasMultipleDiscsFilter(),
         ];
     }

@@ -89,6 +89,7 @@ class Track extends Model
         'bitrate',
         'link',
         'lyrics',
+        'fix_note',
     ];
 
     protected $casts = [

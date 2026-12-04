@@ -4,6 +4,7 @@ namespace App\Containers\MusicSection\Track\Data\Repositories;
 
 use App\Containers\MusicSection\Album\Models\Album;
 use App\Containers\MusicSection\Artist\Models\Artist;
+use App\Containers\MusicSection\FixNote\Data\Filters\NeedsFixFilter;
 use App\Containers\MusicSection\Tag\Data\Filters\ArtistTagsFilter;
 use App\Containers\MusicSection\Track\Data\Filters\TrackRateFilter;
 use App\Containers\MusicSection\Track\Data\Filters\TrackSearchFilter;
@@ -161,6 +162,7 @@ class TrackRepository
                 unset($query);
             }),
             AllowedFilter::custom('rate', new TrackRateFilter()),
+            AllowedFilter::custom('needs_fix', new NeedsFixFilter()),
         ];
 
         if ($withPivotRole) {

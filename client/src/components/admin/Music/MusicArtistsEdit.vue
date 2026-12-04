@@ -5,6 +5,14 @@
         <div class="text-h6">Artists</div>
         <div class="text-caption text-grey-7">{{ admin.artists.length }} loaded</div>
       </div>
+      <div class="col-auto">
+        <q-toggle
+          :model-value="admin.artistsNeedsFix"
+          label="Needs fix"
+          color="warning"
+          @update:model-value="onNeedsFix"
+        />
+      </div>
       <div class="col-12 col-sm-5 col-md-4">
         <q-input
           v-model="search"
@@ -67,16 +75,19 @@
             </div>
           </q-item-section>
           <q-item-section side>
-            <q-btn
-              icon="edit"
-              color="primary"
-              flat
-              round
-              dense
-              @click.stop="openEdit(artist)"
-            >
-              <q-tooltip>Edit artist</q-tooltip>
-            </q-btn>
+            <div class="row no-wrap items-center q-gutter-xs">
+              <MusicFixNoteMark :note="artist.fix_note" />
+              <q-btn
+                icon="edit"
+                color="primary"
+                flat
+                round
+                dense
+                @click.stop="openEdit(artist)"
+              >
+                <q-tooltip>Edit artist</q-tooltip>
+              </q-btn>
+            </div>
           </q-item-section>
         </q-item>
       </q-list>
@@ -109,6 +120,7 @@ import { onMounted, ref } from 'vue'
 import { useMusicAdminStore } from 'src/stores/modules/musicAdminStore'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import MusicArtistsUpdateDialog from 'src/components/admin/Music/MusicArtistsUpdateDialog.vue'
+import MusicFixNoteMark from 'src/components/admin/Music/MusicFixNoteMark.vue'
 import { IArtist } from 'src/types'
 
 const admin = useMusicAdminStore()
@@ -118,6 +130,10 @@ const editing = ref<IArtist | null>(null)
 
 const onSearch = (value: string | number | null) => {
   void admin.getArtists({ name: String(value ?? '') })
+}
+
+const onNeedsFix = (value: boolean | null) => {
+  admin.setArtistsNeedsFix(Boolean(value))
 }
 
 const openEdit = (artist: IArtist) => {

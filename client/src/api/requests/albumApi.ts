@@ -61,7 +61,8 @@ export const albumApi = {
     const filters = buildFilterForUrl({
       name: query?.name,
       artist: query?.artist,
-      artist_id: query?.artist_id
+      artist_id: query?.artist_id,
+      needs_fix: query?.needs_fix ? '1' : undefined
     })
     const response = await api.get(
       filters ? `v1/music/albums?${filters}` : 'v1/music/albums',

@@ -26,6 +26,7 @@ export interface ITrack {
   tags?: IMusicTag[]
   album?: ITrackAlbum | null
   path?: string | null
+  fix_note?: string | null
 }
 
 export interface ITrackWriteDto {
@@ -62,4 +63,5 @@ export interface ITrackListQuery {
   tags_nested?: boolean
   rate?: number[]
   sort?: string
+  needs_fix?: boolean
 }

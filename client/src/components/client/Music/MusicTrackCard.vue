@@ -114,6 +114,12 @@
               {{ inPlaylist ? 'Already in playlist' : 'Add to playlist' }}
             </q-tooltip>
           </q-btn>
+          <MusicFixNoteButton
+            compact
+            kind="tracks"
+            :entity-id="track.id"
+            :note="track.fix_note"
+          />
           <q-btn
             v-if="canDeleteFromPlaylist"
             class="music-track__action"
@@ -217,6 +223,7 @@ import { api } from 'src/boot/axios'
 import { ITrack } from 'src/types'
 import { formatTrackArtist, listTrackArtists } from 'src/api/mappers/Music/track.mapper'
 import MusicTrackName from 'src/components/client/Music/MusicTrackName.vue'
+import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'
 import AppSlider from 'src/components/default/AppSlider.vue'
 
 interface PlaylistTrack {

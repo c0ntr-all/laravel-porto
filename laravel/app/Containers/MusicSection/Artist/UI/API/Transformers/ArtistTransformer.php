@@ -19,6 +19,7 @@ class ArtistTransformer extends TransformerAbstract
             'id' => $artist->id,
             'name' => $artist->name,
             'description' => $artist->description,
+            'fix_note' => $artist->fix_note,
             'path' => $artist->path,
             'image' => $artist->full_image,
             'created_at' => $artist->created_at->format('Y-m-d H:i:s'),

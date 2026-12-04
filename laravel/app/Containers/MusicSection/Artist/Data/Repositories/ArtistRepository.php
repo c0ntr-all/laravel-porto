@@ -2,6 +2,7 @@
 
 namespace App\Containers\MusicSection\Artist\Data\Repositories;
 
+use App\Containers\MusicSection\FixNote\Data\Filters\NeedsFixFilter;
 use App\Containers\MusicSection\Tag\Data\Filters\ArtistTagsFilter;
 use App\Containers\MusicSection\Artist\Data\DTO\CreateArtistDto;
 use App\Containers\MusicSection\Artist\Data\DTO\UpdateArtistDto;
@@ -149,6 +150,7 @@ class ArtistRepository
             AllowedFilter::callback('tags_nested', function (Builder $query): void {
                 unset($query);
             }),
+            AllowedFilter::custom('needs_fix', new NeedsFixFilter()),
         ];
     }
 }

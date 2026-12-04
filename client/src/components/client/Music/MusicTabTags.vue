@@ -69,9 +69,11 @@
         </q-card-section>
         <q-separator />
         <q-card-section>
-          <p v-if="selectedTag.description" class="q-mb-none">
-            {{ selectedTag.description }}
-          </p>
+          <div
+            v-if="selectedTag.description"
+            class="tag-description"
+            v-html="selectedTag.description"
+          />
           <p v-else class="text-grey-6 q-mb-none">No description</p>
         </q-card-section>
         <q-separator v-if="selectedTag.slug" />
@@ -118,5 +120,13 @@ onMounted(() => {
 .tag-dialog {
   min-width: 320px;
   max-width: 520px;
+}
+
+.tag-description :deep(p) {
+  margin: 0 0 0.5rem;
+}
+
+.tag-description :deep(p:last-child) {
+  margin-bottom: 0;
 }
 </style>

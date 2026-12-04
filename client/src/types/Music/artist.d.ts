@@ -9,6 +9,7 @@ export interface IArtist {
   id: string
   name: string
   description: string | null
+  fix_note?: string | null
   path: string
   image: string
   created_at?: string
@@ -21,4 +22,5 @@ export interface IArtistListQuery {
   tags?: string[]
   tags_match?: 'and' | 'or'
   tags_nested?: boolean
+  needs_fix?: boolean
 }

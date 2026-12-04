@@ -7,6 +7,14 @@
           Main releases only. Versions are grouped under the original album.
         </div>
       </div>
+      <div class="col-auto">
+        <q-toggle
+          :model-value="admin.albumsNeedsFix"
+          label="Needs fix"
+          color="warning"
+          @update:model-value="onNeedsFix"
+        />
+      </div>
       <div class="col-12 col-sm-4 col-md-3">
         <q-input
           v-model="artistSearch"
@@ -93,6 +101,7 @@
                 <q-badge v-if="album.versions.length" color="grey-7">
                   {{ album.versions.length }}
                 </q-badge>
+                <MusicFixNoteMark :note="album.fix_note" />
                 <q-btn icon="edit" color="primary" flat round dense @click="openEdit(album)">
                   <q-tooltip>Edit</q-tooltip>
                 </q-btn>
@@ -127,8 +136,11 @@
                   <q-item-label caption>{{ albumYear(version.date) }}</q-item-label>
                 </q-item-section>
                 <q-item-section side>
-                  <q-btn icon="edit" flat round dense size="sm" @click="openEditById(version.id)" />
-                  <q-btn icon="delete" color="negative" flat round dense size="sm" @click="confirmDelete(version)" />
+                  <div class="row no-wrap items-center q-gutter-xs">
+                    <MusicFixNoteMark :note="version.fix_note" />
+                    <q-btn icon="edit" flat round dense size="sm" @click="openEditById(version.id)" />
+                    <q-btn icon="delete" color="negative" flat round dense size="sm" @click="confirmDelete(version)" />
+                  </div>
                 </q-item-section>
               </q-item>
             </div>
@@ -181,6 +193,7 @@ import { useMusicAdminStore } from 'src/stores/modules/musicAdminStore'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import MusicAlbumFormDialog from 'src/components/admin/Music/MusicAlbumFormDialog.vue'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
+import MusicFixNoteMark from 'src/components/admin/Music/MusicFixNoteMark.vue'
 import { albumYear } from 'src/utils/albumDate'
 import { IAlbum, IAlbumVersion } from 'src/types'
 
@@ -203,6 +216,10 @@ const onArtistSearch = (value: string | number | null) => {
 
 const onAlbumSearch = (value: string | number | null) => {
   void admin.getAlbums({ name: String(value ?? '') })
+}
+
+const onNeedsFix = (value: boolean | null) => {
+  admin.setAlbumsNeedsFix(Boolean(value))
 }
 
 const toggleExpanded = (id: string) => {

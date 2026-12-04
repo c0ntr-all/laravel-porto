@@ -18,7 +18,15 @@
         </div>
       </div>
       <div class="artist-head__right">
-        <h2 class="artist-head__name">{{ artist.name }}</h2>
+        <div class="artist-head__title">
+          <h2 class="artist-head__name">{{ artist.name }}</h2>
+          <MusicFixNoteButton
+            kind="artists"
+            :entity-id="artist.id"
+            :note="artist.fix_note"
+            @saved="artist.fix_note = $event"
+          />
+        </div>
         <div class="artist-head__description">
           <p v-if="artist.description">{{ artist.description }}</p>
           <p v-else class="text-grey-5">Описание отсутствует</p>
@@ -106,6 +114,7 @@ import ArtistTabAlbums from 'src/components/client/Music/MusicArtistTabAlbums.vu
 import MusicArtistTabTracks from 'src/components/client/Music/MusicArtistTabTracks.vue'
 import ArtistPageSkeleton from 'src/pages/client/Music/ArtistPageSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
+import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'
 
 const props = defineProps<{
   id: string
@@ -146,6 +155,13 @@ watch(() => props.id, (id) => {
       width: 200px;
       height: 200px;
     }
+  }
+
+  &__title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
   }
 
   &__name {

@@ -28,6 +28,7 @@ class AlbumTransformer extends TransformerAbstract
             'edition' => $album->edition,
             'date' => $album->date?->format('Y-m-d'),
             'description' => $album->description,
+            'fix_note' => $album->fix_note,
             'path' => $album->path,
             'image' => $album->full_image,
             'is_version' => $album->parent_id !== null,

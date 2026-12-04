@@ -23,6 +23,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
   const isArtistsLoadingMore = ref(false)
   const isArtistSaving = ref(false)
   const artistSearch = ref('')
+  const artistsNeedsFix = ref(false)
 
   const albums = ref<IAlbum[]>([])
   const albumsCursor = ref<string | null>(null)
@@ -32,6 +33,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
   const isAlbumSaving = ref(false)
   const albumNameSearch = ref('')
   const albumArtistSearch = ref('')
+  const albumsNeedsFix = ref(false)
   const albumTypes = ref<IAlbumType[]>([])
   const isAlbumTypesLoading = ref(false)
 
@@ -44,6 +46,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
   const trackNameSearch = ref('')
   const trackArtistSearch = ref('')
   const trackAlbumSearch = ref('')
+  const tracksNeedsFix = ref(false)
 
   let artistsRequestId = 0
   let albumsRequestId = 0
@@ -123,6 +126,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
     try {
       const response = await artistApi.getArtists({
         name: artistSearch.value || undefined,
+        needs_fix: artistsNeedsFix.value || undefined,
         cursor: append ? artistsCursor.value : null
       })
 
@@ -207,6 +211,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
       const response = await albumApi.listAlbums({
         name: albumNameSearch.value || undefined,
         artist: albumArtistSearch.value || undefined,
+        needs_fix: albumsNeedsFix.value || undefined,
         cursor: append ? albumsCursor.value : null
       })
 
@@ -328,6 +333,7 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
         name: trackNameSearch.value || undefined,
         artist: trackArtistSearch.value || undefined,
         album: trackAlbumSearch.value || undefined,
+        needs_fix: tracksNeedsFix.value || undefined,
         cursor: append ? tracksCursor.value : null
       })
 
@@ -398,6 +404,21 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
     }
   }
 
+  function setArtistsNeedsFix(value: boolean): void {
+    artistsNeedsFix.value = value
+    void getArtists()
+  }
+
+  function setAlbumsNeedsFix(value: boolean): void {
+    albumsNeedsFix.value = value
+    void getAlbums()
+  }
+
+  function setTracksNeedsFix(value: boolean): void {
+    tracksNeedsFix.value = value
+    void getTracks()
+  }
+
   async function searchArtistOptions(name: string): Promise<IArtist[]> {
     try {
       const response = await artistApi.getArtists({ name: name.trim() || undefined })
@@ -440,6 +461,8 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
     isArtistsLoadingMore,
     isArtistSaving,
     artistSearch,
+    artistsNeedsFix,
+    setArtistsNeedsFix,
     albums,
     albumsCursor,
     hasMoreAlbums,
@@ -448,6 +471,8 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
     isAlbumSaving,
     albumNameSearch,
     albumArtistSearch,
+    albumsNeedsFix,
+    setAlbumsNeedsFix,
     albumTypes,
     isAlbumTypesLoading,
     tracks,
@@ -459,6 +484,8 @@ export const useMusicAdminStore = defineStore('musicAdmin', () => {
     trackNameSearch,
     trackArtistSearch,
     trackAlbumSearch,
+    tracksNeedsFix,
+    setTracksNeedsFix,
     getArtists,
     updateArtist,
     getAlbums,

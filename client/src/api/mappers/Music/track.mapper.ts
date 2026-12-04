@@ -98,6 +98,7 @@ export function normalizeTrack(
     tags: normalizeMusicTags(raw.tags),
     artist: formatTrackArtist({ ...raw, artists }, fallbackArtist),
     path: raw.path == null || raw.path === '' ? null : String(raw.path),
+    fix_note: raw.fix_note == null || raw.fix_note === '' ? null : String(raw.fix_note),
     album: albumRaw
       ? {
           id: String(albumRaw.id),

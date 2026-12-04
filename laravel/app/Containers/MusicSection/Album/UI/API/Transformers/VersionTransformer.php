@@ -17,6 +17,7 @@ class VersionTransformer extends TransformerAbstract
             'name' => $album->name,
             'edition' => $album->edition,
             'date' => $album->date?->format('Y-m-d'),
+            'fix_note' => $album->fix_note,
             'image' => $album->full_image,
             'created_at' => $album->created_at?->format('Y-m-d H:i:s'),
         ];

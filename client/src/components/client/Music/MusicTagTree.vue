@@ -12,8 +12,8 @@
         @click="$emit('select', tag)"
       >
         {{ tag.name }}
-        <q-tooltip v-if="tag.description">
-          {{ tag.description }}
+        <q-tooltip v-if="plainDescription(tag.description)">
+          {{ plainDescription(tag.description) }}
         </q-tooltip>
       </q-chip>
       <div v-if="tag.tags?.length" class="tag-tree__children q-mt-xs">
@@ -41,6 +41,14 @@ defineEmits<{
 }>()
 
 const visibleTags = computed(() => props.tags.filter(tag => tag.is_active !== false))
+
+const plainDescription = (value?: string | null): string => (
+  (value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+)
 </script>
 
 <style lang="scss" scoped>

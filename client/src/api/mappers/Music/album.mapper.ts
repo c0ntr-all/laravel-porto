@@ -23,7 +23,8 @@ export function normalizeAlbumVersion(raw: Record<string, unknown>): IAlbumVersi
     album_type_id: raw.album_type_id == null ? undefined : Number(raw.album_type_id),
     album_type: normalizeAlbumType(raw.album_type),
     date: raw.date == null ? null : String(raw.date),
-    image: String(raw.image ?? '')
+    image: String(raw.image ?? ''),
+    fix_note: raw.fix_note == null || raw.fix_note === '' ? null : String(raw.fix_note)
   }
 }
 
@@ -52,6 +53,7 @@ export function normalizeAlbum(raw: Record<string, unknown>): IAlbum {
     edition: raw.edition == null ? null : String(raw.edition),
     date: raw.date == null ? null : String(raw.date),
     description: raw.description == null ? null : String(raw.description),
+    fix_note: raw.fix_note == null || raw.fix_note === '' ? null : String(raw.fix_note),
     path: raw.path == null ? '' : String(raw.path),
     image: String(raw.image ?? ''),
     is_version: Boolean(raw.is_version ?? raw.parent_id),

@@ -41,33 +41,38 @@
           />
         </div>
 
-        <template v-if="filteredAlbums.length">
-          <div
-            v-if="!isList"
-            class="row items-start q-gutter-md"
-          >
-            <MusicAlbumCard
-              v-for="album in filteredAlbums"
-              :key="album.id"
-              :album="album"
-            />
-          </div>
+        <div
+          ref="resultsEl"
+          class="artist-albums__results"
+        >
+          <template v-if="filteredAlbums.length">
+            <div
+              v-if="!isList"
+              class="artist-albums__grid"
+            >
+              <MusicAlbumCard
+                v-for="album in filteredAlbums"
+                :key="album.id"
+                :album="album"
+              />
+            </div>
+            <div
+              v-else
+              class="artist-albums__list"
+            >
+              <MusicAlbumRow
+                v-for="album in filteredAlbums"
+                :key="album.id"
+                :album="album"
+              />
+            </div>
+          </template>
           <div
             v-else
-            class="artist-albums__list"
+            class="text-grey-6"
           >
-            <MusicAlbumRow
-              v-for="album in filteredAlbums"
-              :key="album.id"
-              :album="album"
-            />
+            Нет альбомов выбранного типа
           </div>
-        </template>
-        <div
-          v-else
-          class="text-grey-6"
-        >
-          Нет альбомов выбранного типа
         </div>
       </div>
     </q-card-section>
@@ -75,7 +80,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { artistApi } from 'src/api/requests/artistApi'
 import { mapAlbumsResponse } from 'src/api/mappers/Music/album.mapper'
 import { handleApiError } from 'src/utils/jsonapi'
@@ -132,6 +137,9 @@ const typeOptions = computed(() => {
   ]
 })
 
+const resultsEl = ref<HTMLElement | null>(null)
+let resultsAnimation: Animation | null = null
+
 const filteredAlbums = computed(() => {
   if (selectedTypeId.value === ALL_TYPES) {
     return albums.value
@@ -154,6 +162,43 @@ const getAlbums = async (id: string): Promise<void> => {
   }
 }
 
+watch(selectedTypeId, async () => {
+  const el = resultsEl.value
+  if (!el || loading.value) {
+    return
+  }
+
+  const from = el.getBoundingClientRect().height
+  await nextTick()
+
+  const to = el.scrollHeight
+  if (Math.abs(from - to) < 1) {
+    return
+  }
+
+  resultsAnimation?.cancel()
+  el.style.overflow = 'hidden'
+  const animation = el.animate(
+    [
+      { height: `${from}px`, opacity: 0.72 },
+      { height: `${to}px`, opacity: 1 }
+    ],
+    { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+  )
+  resultsAnimation = animation
+
+  try {
+    await animation.finished
+  } catch {
+    return
+  }
+
+  if (resultsAnimation === animation && resultsEl.value === el) {
+    el.style.overflow = ''
+    resultsAnimation = null
+  }
+}, { flush: 'pre' })
+
 watch(() => props.artistId, (id) => {
   if (id) {
     void getAlbums(id)
@@ -172,6 +217,14 @@ watch(() => props.artistId, (id) => {
 
   &__filters {
     overflow-x: auto;
+  }
+
+  &__grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    gap: 16px;
   }
 
   &__list {

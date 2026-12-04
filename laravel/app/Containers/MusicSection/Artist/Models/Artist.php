@@ -67,6 +67,7 @@ class Artist extends Model
         'country_id',
         'name',
         'description',
+        'fix_note',
         'image',
         'path',
     ];

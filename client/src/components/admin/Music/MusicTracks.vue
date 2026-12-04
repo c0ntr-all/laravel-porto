@@ -5,6 +5,14 @@
         <div class="text-h6">Tracks</div>
         <div class="text-caption text-grey-7">{{ admin.tracks.length }} loaded</div>
       </div>
+      <div class="col-auto">
+        <q-toggle
+          :model-value="admin.tracksNeedsFix"
+          label="Needs fix"
+          color="warning"
+          @update:model-value="onNeedsFix"
+        />
+      </div>
       <div class="col-12 col-sm-4 col-md-3">
         <q-input
           v-model="artistSearch"
@@ -102,6 +110,7 @@
           <q-item-section side>
             <div class="row no-wrap q-gutter-xs items-center">
               <div class="text-caption text-grey-7">{{ track.duration }}</div>
+              <MusicFixNoteMark :note="track.fix_note" />
               <q-btn
                 icon="edit"
                 color="primary"
@@ -145,6 +154,7 @@ import { ITrack } from 'src/types'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
 import MusicTrackFormDialog from 'src/components/admin/Music/MusicTrackFormDialog.vue'
 import MusicTrackName from 'src/components/client/Music/MusicTrackName.vue'
+import MusicFixNoteMark from 'src/components/admin/Music/MusicFixNoteMark.vue'
 
 const admin = useMusicAdminStore()
 const musicPlayer = useMusicPlayer()
@@ -164,6 +174,10 @@ const onAlbumSearch = (value: string | number | null) => {
 
 const onTrackSearch = (value: string | number | null) => {
   void admin.getTracks({ name: String(value ?? '') })
+}
+
+const onNeedsFix = (value: boolean | null) => {
+  admin.setTracksNeedsFix(Boolean(value))
 }
 
 const playTrack = (track: ITrack) => {

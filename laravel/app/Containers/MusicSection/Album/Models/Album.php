@@ -71,6 +71,7 @@ class Album extends Model
         'album_type_id',
         'name',
         'description',
+        'fix_note',
         'attributes',
         'edition',
         'date',

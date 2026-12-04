@@ -25,6 +25,7 @@ export interface IAlbumVersion {
   album_type?: IAlbumType | null
   date: string | null
   image: string
+  fix_note?: string | null
 }
 
 export interface IAlbum {
@@ -36,6 +37,7 @@ export interface IAlbum {
   edition: string | null
   date: string | null
   description: string | null
+  fix_note?: string | null
   path: string
   image: string
   is_version?: boolean
@@ -53,6 +55,7 @@ export interface IAlbumListQuery {
   artist?: string
   artist_id?: Array<string | number> | string | number
   cursor?: string | null
+  needs_fix?: boolean
 }
 
 export interface IAlbumDiscWriteDto {

@@ -30,6 +30,7 @@ class TrackTransformer extends TransformerAbstract
             'image' => $track->full_image,
             'duration' => $track->duration,
             'path' => $track->path,
+            'fix_note' => $track->fix_note,
             'rate' => $track->rate->first()?->rate ?? 0,
         ];
     }

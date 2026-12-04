@@ -10,7 +10,8 @@ export const artistApi = {
       tags_match: query?.tags?.length ? query.tags_match : undefined,
       tags_nested: query?.tags?.length
         ? (query.tags_nested ? '1' : '0')
-        : undefined
+        : undefined,
+      needs_fix: query?.needs_fix ? '1' : undefined
     })
     const response = await api.get(
       filters ? `v1/music/artists?${filters}` : 'v1/music/artists',

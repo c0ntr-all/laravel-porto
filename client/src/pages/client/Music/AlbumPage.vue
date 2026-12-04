@@ -21,7 +21,15 @@
           </div>
         </div>
         <div class="album-head__right">
-          <h2 class="album-head__name">{{ album?.name }}</h2>
+          <div class="album-head__title" v-if="album">
+            <h2 class="album-head__name">{{ album.name }}</h2>
+            <MusicFixNoteButton
+              kind="albums"
+              :entity-id="album.id"
+              :note="album.fix_note"
+              @saved="album.fix_note = $event"
+            />
+          </div>
           <div class="album-head__description">
             <p class="album-head__description-item">
               <template
@@ -61,6 +69,7 @@
           v-if="album"
           :key="album.id"
           :tracks="album.relationships.tracks"
+          :discs="album.discs"
         />
       </div>
     </div>
@@ -83,6 +92,7 @@ import MusicAlbumTracksList from 'src/components/client/Music/MusicAlbumTracksLi
 import { ITrack } from 'src/components/client/Music/types'
 import { albumYear } from 'src/utils/albumDate'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
+import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'
 import { IAlbumType } from 'src/types'
 import { formatTrackArtist, listTrackArtists } from 'src/api/mappers/Music/track.mapper'
 import { normalizeMusicTags } from 'src/api/mappers/Music/tag.mapper'
@@ -108,14 +118,21 @@ interface Tag {
   is_base: boolean
 }
 
+interface AlbumDisc {
+  number: number
+  name: string
+}
+
 interface Album {
   id: string
   name: string
   image: string
   description: string | null
+  fix_note?: string | null
   date: string
   edition?: string | null
   album_type?: IAlbumType | null
+  discs: AlbumDisc[]
   relationships: {
     artists: {
       data: Artist[]
@@ -160,6 +177,7 @@ interface GetAlbumApiResponse {
       name: string
       image: string
       description: string | null
+      fix_note?: string | null
       date: string
       edition?: string | null
       album_type?: IAlbumType | null
@@ -217,10 +235,12 @@ const getAlbum = async (id: string): Promise<void> => {
     const responseAlbum = response.data.data
     const artists = getIncluded<Artist>('artists', responseAlbum.relationships, response.data.included) as { data: Artist[] }
     const tracks = getIncluded<ITrack>('tracks.artists', responseAlbum.relationships, response.data.included) as { data: ITrack[] }
+    const discs = getIncluded<AlbumDisc>('discs', responseAlbum.relationships, response.data.included) as { data: AlbumDisc[] }
     const albumArtist = artists.data.map(artist => artist.name).filter(Boolean).join(' • ')
 
     album.value = {
       id: responseAlbum.id,
+      discs: discs.data ?? [],
       ...responseAlbum.attributes,
       relationships: {
         artists,
@@ -288,6 +308,13 @@ watch(() => props.id, (id) => {
       width: 200px;
       height: 200px;
     }
+  }
+
+  &__title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
   }
 
   &__name {

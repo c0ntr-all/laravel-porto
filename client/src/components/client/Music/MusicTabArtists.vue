@@ -40,10 +40,7 @@
                 toggle-color="primary"
                 color="grey-2"
                 text-color="primary"
-                :options="[
-                  { value: 'card', slot: 'card' },
-                  { value: 'row', slot: 'row' }
-                ]"
+                :options="cardModeOptions"
               >
                 <template #card>
                   <q-icon name="grid_view" size="sm" />
@@ -95,6 +92,8 @@
 import { onMounted, ref, watch } from 'vue'
 import { useMusicCatalogStore } from 'src/stores/modules/musicCatalogStore'
 import { useMusicArtistsFilterRoute } from 'src/composables/client/Music/useMusicArtistsFilterRoute'
+import { useArtistsViewMode } from 'src/composables/client/Music/useArtistsViewMode'
+import { ArtistsViewModeEnum } from 'src/enums/Music/ArtistsViewModeEnum'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import MusicArtistsList from 'src/components/client/Music/MusicArtistsList.vue'
 import MusicArtistsListSkeleton from 'src/components/client/Music/MusicArtistsListSkeleton.vue'
@@ -103,8 +102,13 @@ import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 
 const catalog = useMusicCatalogStore()
 const filterRoute = useMusicArtistsFilterRoute()
-const cardMode = ref<'card' | 'row'>('card')
+const { viewMode: cardMode } = useArtistsViewMode()
 const searchText = ref(catalog.artistListName)
+
+const cardModeOptions = [
+  { value: ArtistsViewModeEnum.CARD, slot: 'card' },
+  { value: ArtistsViewModeEnum.ROW, slot: 'row' }
+]
 
 const onSearch = (value: string | number | null) => {
   void catalog.getArtists({ name: String(value ?? '') })

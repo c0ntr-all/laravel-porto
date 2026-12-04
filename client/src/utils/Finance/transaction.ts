@@ -1,4 +1,6 @@
 import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirectionEnum'
+import { TRANSACTION_PAYMENT_LABELS, TransactionPaymentTypeEnum } from 'src/enums/Finance/TransactionPaymentTypeEnum'
+import { TRANSACTION_STATE_LABELS, TransactionStateEnum } from 'src/enums/Finance/TransactionStateEnum'
 import {
   TRANSACTION_OPERATION_ICONS,
   TRANSACTION_OPERATION_LABELS,
@@ -25,12 +27,56 @@ export function transactionOperationLabel (operationType: TransactionOperationTy
   return TRANSACTION_OPERATION_LABELS[operationType] ?? operationType
 }
 
-export function formatTransactionAmount (transaction: Pick<IFinanceTransaction, 'amount' | 'direction'>): string {
-  const value = Number(transaction.amount)
-  const formatted = amountFormat.format(Number.isFinite(value) ? Math.abs(value) : 0)
-  const sign = transaction.direction === TransactionDirectionEnum.Income ? '+' : '−'
+export function transactionDirectionIcon (
+  direction: TransactionDirectionEnum | null,
+  state: TransactionStateEnum
+): string {
+  if (state === TransactionStateEnum.Cancel) return 'block'
+  if (state === TransactionStateEnum.Waiting) return 'schedule'
+  if (direction === TransactionDirectionEnum.Income) return 'arrow_upward'
+  if (direction === TransactionDirectionEnum.Expense) return 'arrow_downward'
+  return 'remove'
+}
 
-  return `${sign}${formatted} ₽`
+export function transactionStateLabel (state: TransactionStateEnum): string {
+  return TRANSACTION_STATE_LABELS[state] ?? state
+}
+
+export function transactionPaymentLabel (paymentType: TransactionPaymentTypeEnum): string {
+  return TRANSACTION_PAYMENT_LABELS[paymentType] ?? paymentType
+}
+
+function currencyUnit (currency: string | null): string {
+  if (!currency || currency === 'RUB') return ' ₽'
+  return ` ${currency}`
+}
+
+export function formatTransactionAmount (
+  transaction: Pick<IFinanceTransaction, 'amount' | 'currency'>
+): string {
+  if (transaction.amount == null || transaction.amount === '') {
+    return 'Без суммы'
+  }
+
+  const value = Number(transaction.amount)
+  if (!Number.isFinite(value)) return transaction.amount
+
+  const formatted = amountFormat.format(Math.abs(value))
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+
+  return `${sign}${formatted}${currencyUnit(transaction.currency)}`
+}
+
+export function formatTransactionBalance (
+  amount: string | null,
+  currency: string | null
+): string | null {
+  if (amount == null || amount === '') return null
+
+  const value = Number(amount)
+  if (!Number.isFinite(value)) return null
+
+  return `Остаток ${amountFormat.format(value)}${currencyUnit(currency)}`
 }
 
 export function formatTransactionDate (occurredOn: string, occurredTime: string | null): string {

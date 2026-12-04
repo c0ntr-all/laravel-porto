@@ -12,6 +12,22 @@
       />
       <q-space />
       <q-btn
+        outline
+        no-caps
+        color="primary"
+        icon="upload_file"
+        label="Загрузить из CSV"
+        @click="importOpen = true"
+      />
+      <q-btn
+        outline
+        no-caps
+        color="primary"
+        icon="data_object"
+        label="Загрузить из JSONL"
+        @click="jsonlOpen = true"
+      />
+      <q-btn
         unelevated
         no-caps
         color="primary"
@@ -49,6 +65,42 @@
     />
 
     <AppModal
+      v-model="importOpen"
+      width="560px"
+      scrollable
+      :persistent="store.isImporting"
+    >
+      <template #header>
+        Загрузить из CSV
+      </template>
+      <template #body>
+        <FinanceCsvImportDialog
+          v-if="importOpen"
+          @cancel="importOpen = false"
+          @imported="importOpen = false"
+        />
+      </template>
+    </AppModal>
+
+    <AppModal
+      v-model="jsonlOpen"
+      width="640px"
+      scrollable
+      :persistent="store.isImporting"
+    >
+      <template #header>
+        Загрузить из JSONL
+      </template>
+      <template #body>
+        <FinanceJsonlImportDialog
+          v-if="jsonlOpen"
+          @cancel="jsonlOpen = false"
+          @imported="jsonlOpen = false"
+        />
+      </template>
+    </AppModal>
+
+    <AppModal
       v-model="formOpen"
       width="520px"
       :persistent="store.isSaving"
@@ -76,6 +128,8 @@ import { useFinanceStore } from 'src/stores/modules/financeStore'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirectionEnum'
 import { IFinanceTransaction, IFinanceTransactionPayload } from 'src/types'
+import FinanceCsvImportDialog from 'src/components/client/Finance/FinanceCsvImportDialog.vue'
+import FinanceJsonlImportDialog from 'src/components/client/Finance/FinanceJsonlImportDialog.vue'
 import FinanceTransactionCard from 'src/components/client/Finance/FinanceTransactionCard.vue'
 import FinanceTransactionForm from 'src/components/client/Finance/FinanceTransactionForm.vue'
 import AppModal from 'src/components/default/AppModal.vue'
@@ -86,6 +140,8 @@ type DirectionFilter = 'all' | TransactionDirectionEnum
 const store = useFinanceStore()
 const direction = ref<DirectionFilter>('all')
 const formOpen = ref(false)
+const importOpen = ref(false)
+const jsonlOpen = ref(false)
 const editing = ref<IFinanceTransaction | null>(null)
 const openingId = ref<string | null>(null)
 
@@ -125,7 +181,7 @@ async function openEdit (transaction: IFinanceTransaction): Promise<void> {
 function confirmRemove (transaction: IFinanceTransaction): void {
   Dialog.create({
     title: 'Удалить операцию?',
-    message: `«${transaction.counterparty}» будет удалена.`,
+    message: `«${transaction.correspondent || 'Операция'}» будет удалена.`,
     cancel: { label: 'Отмена', flat: true },
     ok: { label: 'Удалить', color: 'negative', flat: true },
     persistent: true

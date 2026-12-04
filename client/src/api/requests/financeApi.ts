@@ -1,5 +1,8 @@
 import { api } from 'src/boot/axios'
+import { mapFinanceImportResponse, mapFinanceJsonlImportResponse } from 'src/api/mappers/Finance/transaction.mapper'
 import {
+  IFinanceImportResult,
+  IFinanceJsonlImportResult,
   IFinanceTransactionListQuery,
   IFinanceTransactionPayload,
   IJsonApiResponse
@@ -47,5 +50,19 @@ export const financeApi = {
   async remove (id: string): Promise<IJsonApiResponse> {
     const response = await api.delete(`v1/finance/transactions/${id}`)
     return response.data
+  },
+
+  async importExpenses (file: File): Promise<IFinanceImportResult> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await api.post('v1/finance/transactions/import', formData)
+    return mapFinanceImportResponse(response.data)
+  },
+
+  async importJsonl (file: File): Promise<IFinanceJsonlImportResult> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await api.post('v1/finance/transactions/import-jsonl', formData)
+    return mapFinanceJsonlImportResponse(response.data)
   }
 }

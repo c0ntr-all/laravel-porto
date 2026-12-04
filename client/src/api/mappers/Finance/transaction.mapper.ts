@@ -1,21 +1,66 @@
 import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirectionEnum'
 import { TransactionOperationTypeEnum } from 'src/enums/Finance/TransactionOperationTypeEnum'
-import { IFinanceTransaction, IJsonApiResponse } from 'src/types'
+import { TransactionPaymentTypeEnum } from 'src/enums/Finance/TransactionPaymentTypeEnum'
+import { TransactionStateEnum } from 'src/enums/Finance/TransactionStateEnum'
+import { IFinanceImportResult, IFinanceJsonlImportResult, IFinanceTransaction, IJsonApiResponse } from 'src/types'
+import { transactionOperationLabel } from 'src/utils/Finance/transaction'
 import { mapResponse } from 'src/utils/jsonApiMapper'
 
 const DIRECTIONS = new Set<string>(Object.values(TransactionDirectionEnum))
 const OPERATIONS = new Set<string>(Object.values(TransactionOperationTypeEnum))
+const STATES = new Set<string>(Object.values(TransactionStateEnum))
+const PAYMENTS = new Set<string>(Object.values(TransactionPaymentTypeEnum))
 
 function asString (value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
-function asDirection (value: unknown): TransactionDirectionEnum {
+function asCount (value: unknown): number {
+  const parsed = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function asDictionaryName (value: unknown): string | null {
+  if (!value || typeof value !== 'object') return null
+
+  const name = (value as { name?: unknown }).name
+  return typeof name === 'string' ? name : null
+}
+
+function asBoolean (value: unknown): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true'
+}
+
+function asDecimal (value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value.toFixed(2)
+  }
+
+  return asString(value)
+}
+
+function asDirection (value: unknown): TransactionDirectionEnum | null {
   const direction = asString(value)
 
   return direction && DIRECTIONS.has(direction)
     ? direction as TransactionDirectionEnum
-    : TransactionDirectionEnum.Expense
+    : null
+}
+
+function asState (value: unknown): TransactionStateEnum {
+  const state = asString(value)
+
+  return state && STATES.has(state)
+    ? state as TransactionStateEnum
+    : TransactionStateEnum.Executed
+}
+
+function asPayment (value: unknown): TransactionPaymentTypeEnum | null {
+  const payment = asString(value)
+
+  return payment && PAYMENTS.has(payment)
+    ? payment as TransactionPaymentTypeEnum
+    : null
 }
 
 function asOperation (value: unknown): TransactionOperationTypeEnum {
@@ -27,16 +72,57 @@ function asOperation (value: unknown): TransactionOperationTypeEnum {
 }
 
 export function normalizeTransaction (raw: Record<string, unknown>): IFinanceTransaction {
+  const operationName = asDictionaryName(raw.operation_type)
+  const operationType = asOperation(operationName ? null : raw.operation_type)
+
   return {
     id: asString(raw.id) ?? '',
-    amount: asString(raw.amount) ?? '0.00',
+    is_nfc: asBoolean(raw.is_nfc),
+    external_transaction_id: asString(raw.external_transaction_id),
+    correspondent_id: asString(raw.correspondent_id) ?? '',
+    operation_type_id: asString(raw.operation_type_id) ?? '',
+    correspondent: asDictionaryName(raw.correspondent) ?? '',
+    operation_type: operationType,
+    operation_name: operationName || transactionOperationLabel(operationType),
+    card: asString(raw.card),
+    amount: asDecimal(raw.amount),
+    currency: asString(raw.currency),
     direction: asDirection(raw.direction),
-    counterparty: asString(raw.counterparty) ?? '',
-    operation_type: asOperation(raw.operation_type),
-    occurred_on: asString(raw.occurred_on) ?? '',
-    occurred_time: asString(raw.occurred_time),
+    state: asState(raw.state),
+    payment_type: asPayment(raw.payment_type),
+    balance_after_transaction: asDecimal(raw.balance_after_transaction),
+    date: asString(raw.date) ?? '',
+    time: asString(raw.time),
     created_at: asString(raw.created_at),
     updated_at: asString(raw.updated_at)
+  }
+}
+
+export function mapFinanceImportResponse (payload: unknown): IFinanceImportResult {
+  const body = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+  const data = body.data && typeof body.data === 'object' ? body.data as Record<string, unknown> : {}
+  const meta = body.meta && typeof body.meta === 'object' ? body.meta as Record<string, unknown> : {}
+
+  return {
+    created: asCount(data.created),
+    counterpartiesCreated: asCount(data.counterparties_created),
+    operationTypesCreated: asCount(data.operation_types_created),
+    message: asString(meta.message) ?? ''
+  }
+}
+
+export function mapFinanceJsonlImportResponse (payload: unknown): IFinanceJsonlImportResult {
+  const body = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+  const data = body.data && typeof body.data === 'object' ? body.data as Record<string, unknown> : {}
+  const meta = body.meta && typeof body.meta === 'object' ? body.meta as Record<string, unknown> : {}
+
+  return {
+    created: asCount(data.created),
+    correspondentsCreated: asCount(data.correspondents_created),
+    operationTypesCreated: asCount(data.operation_types_created),
+    bonusesCreated: asCount(data.bonuses_created),
+    skipped: asCount(data.skipped),
+    message: asString(meta.message) ?? ''
   }
 }
 

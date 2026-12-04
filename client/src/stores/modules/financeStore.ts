@@ -12,6 +12,7 @@ import {
   hasMoreFromResponse,
   upsertEntity
 } from 'src/utils/jsonapi'
+import { financeImportSummary, financeJsonlImportSummary } from 'src/utils/Finance/import'
 import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirectionEnum'
 import { IFinanceTransaction, IFinanceTransactionPayload } from 'src/types'
 import { StoreEntity } from 'src/types/store'
@@ -39,6 +40,7 @@ export const useFinanceStore = defineStore('finance', () => {
   const isLoading = ref(false)
   const isLoadingMore = ref(false)
   const isSaving = ref(false)
+  const isImporting = ref(false)
   const direction = ref<TransactionDirectionEnum | null>(null)
 
   const items = computed(() => listIds.value
@@ -149,6 +151,34 @@ export const useFinanceStore = defineStore('finance', () => {
     }
   }
 
+  async function importExpenses (file: File): Promise<boolean> {
+    if (isImporting.value) return false
+
+    isImporting.value = true
+    try {
+      const result = await financeApi.importExpenses(file)
+      handleApiSuccess({ meta: { message: financeImportSummary(result) } })
+      await load()
+      return true
+    } finally {
+      isImporting.value = false
+    }
+  }
+
+  async function importJsonl (file: File): Promise<boolean> {
+    if (isImporting.value) return false
+
+    isImporting.value = true
+    try {
+      const result = await financeApi.importJsonl(file)
+      handleApiSuccess({ meta: { message: financeJsonlImportSummary(result) } })
+      await load()
+      return true
+    } finally {
+      isImporting.value = false
+    }
+  }
+
   async function deleteTransaction (id: string): Promise<boolean> {
     try {
       const response = await financeApi.remove(id)
@@ -169,6 +199,7 @@ export const useFinanceStore = defineStore('finance', () => {
     isLoading,
     isLoadingMore,
     isSaving,
+    isImporting,
     direction,
     items,
     load,
@@ -176,6 +207,8 @@ export const useFinanceStore = defineStore('finance', () => {
     fetchTransaction,
     createTransaction,
     updateTransaction,
+    importExpenses,
+    importJsonl,
     deleteTransaction
   }
 })

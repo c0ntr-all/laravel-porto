@@ -127,12 +127,19 @@ function apply (transaction: IFinanceTransaction | null | undefined): void {
     return
   }
 
-  direction.value = transaction.direction
-  amount.value = transaction.amount
-  counterparty.value = transaction.counterparty
+  direction.value = transaction.direction ?? TransactionDirectionEnum.Expense
+  amount.value = displayAmount(transaction.amount)
+  counterparty.value = transaction.correspondent
   operationType.value = transaction.operation_type
-  occurredOn.value = transaction.occurred_on
-  occurredTime.value = transaction.occurred_time ? transaction.occurred_time.slice(0, 5) : ''
+  occurredOn.value = transaction.date
+  occurredTime.value = transaction.time ? transaction.time.slice(0, 5) : ''
+}
+
+function displayAmount (amount: string | null): string {
+  if (amount == null || amount === '') return ''
+
+  const value = Number(amount)
+  return Number.isFinite(value) ? Math.abs(value).toFixed(2) : amount
 }
 
 watch(() => props.transaction, apply, { immediate: true })

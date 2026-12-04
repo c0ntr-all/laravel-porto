@@ -1,0 +1,24 @@
+---
+description: Run PHP tests only against the testing database
+alwaysApply: true
+---
+
+# Tests use the testing database
+
+`RefreshDatabase` runs `migrate:fresh`. The live app database is `home_portal_v2` (accounts and data). Tests must use `home_portal_v2_testing` only.
+
+Compose sets `DB_DATABASE=home_portal_v2` on `hp-php`. That value wins over `.env` / `.env.testing` unless the test process overrides it. `laravel/phpunit.xml` sets `DB_DATABASE=home_portal_v2_testing` with `force="true"` — still pass the variable explicitly, because the image copy of `phpunit.xml` can be stale.
+
+```shell
+docker exec -e DB_DATABASE=home_portal_v2_testing -w /var/www/laravel hp-php php artisan test
+```
+
+- Do not run `php artisan test`, `vendor/bin/phpunit`, `migrate:fresh`, `migrate:refresh`, or `db:wipe` against `home_portal_v2`.
+- Do not `docker exec hp-php php artisan test` without `-e DB_DATABASE=home_portal_v2_testing`.
+- Create the testing database if it is missing (init script: `docker/mysql/init/01-testing-database.sql`):
+
+```shell
+docker exec hp-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS home_portal_v2_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"'
+```
+
+A one-off app container needs the same database name, `DB_HOST=mysql`, and network `app-network`.

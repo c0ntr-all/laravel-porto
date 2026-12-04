@@ -6,8 +6,10 @@ services:
         image: home-portal-v2loc-app
         container_name: hp-php
         volumes:
-            # App code is in the image. Avoid ./laravel and docker/php/* file
-            # binds — Docker Desktop/WSL may mount them empty and hide artisan.
+            # Live repo tree, same idea as ./client. vendor stays the image copy.
+            # Do not bind single files from docker/php — a missing source becomes an empty directory.
+            - ./laravel:/var/www/laravel
+            - /var/www/laravel/vendor
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Video:/var/www/laravel/storage/mnt/f/Video
@@ -79,9 +81,9 @@ services:
         extra_hosts:
             - "docker-porto.loc:host-gateway"
             - "host.docker.internal:host-gateway"
-        # conf.d is baked into the image (see docker/nginx/Dockerfile).
-        # Host binds for conf/laravel are unreliable under Docker Desktop/WSL.
+        # conf.d stays in the image. public/ is a directory bind so try_files sees index.php.
         volumes:
+            - ./laravel/public:/var/www/laravel/public:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/usr/share/nginx/images:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music:ro
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images:ro

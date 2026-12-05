@@ -1,0 +1,24 @@
+import { IJsonApiResponse } from 'src/types'
+import { IGame } from 'src/types/Game'
+import { mapResponse } from 'src/utils/jsonApiMapper'
+import { normalizeGame } from 'src/api/mappers/Game/game.mapper'
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null
+  }
+
+  return value as Record<string, unknown>
+}
+
+export function mapOwnedGamesResponse(response: IJsonApiResponse): IGame[] {
+  return mapResponse(response).flatMap((item) => {
+    const game = asRecord(item.game)
+
+    if (!game || game.id == null || game.id === '') {
+      return []
+    }
+
+    return [normalizeGame(game)]
+  })
+}

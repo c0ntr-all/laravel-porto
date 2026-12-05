@@ -291,6 +291,22 @@ const routes: RouteRecordRaw[] = [{
       name: 'games',
       props: true
     }, {
+      path: '/games/my',
+      component: () => import('pages/client/Games/MyGamesPage.vue'),
+      name: 'games-my',
+      meta: {
+        title: 'Мои игры',
+        icon: 'bookmarks',
+        menu: true,
+        exact: false
+      },
+      redirect: { name: 'games-library' },
+      children: [{
+        path: '/games/my/library',
+        name: 'games-library',
+        component: () => import('pages/client/Games/GamesLibraryPage.vue')
+      }]
+    }, {
       path: '/games/:id',
       component: () => import('pages/client/Games/GamePage.vue'),
       name: 'game',

@@ -66,7 +66,12 @@
           </q-item-section>
           <q-item-section>
             <q-item-label class="text-subtitle1 text-weight-medium">
-              {{ item.name }}
+              <router-link
+                class="game-row__title"
+                :to="{ name: 'game', params: { id: item.id } }"
+              >
+                {{ item.name }}
+              </router-link>
             </q-item-label>
             <q-item-label caption>
               <span v-if="item.developer">{{ item.developer }}</span>
@@ -281,6 +286,15 @@ onMounted(() => {
     width: 100%;
     height: 100%;
     color: #9aa0b8;
+  }
+
+  &__title {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      color: $primary;
+    }
   }
 
   &__actions {

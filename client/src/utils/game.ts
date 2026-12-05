@@ -13,6 +13,44 @@ export function steamStoreUrl(steamId: number): string | null {
   return `https://store.steampowered.com/app/${steamId}`
 }
 
+export function steamAchievementIconUrl(steamId: number | null, icon: string | null): string | null {
+  const file = icon?.trim() ?? ''
+
+  if (!file) {
+    return null
+  }
+
+  if (/^https?:\/\//i.test(file)) {
+    return file
+  }
+
+  if (steamId == null || !Number.isInteger(steamId) || steamId < 1) {
+    return null
+  }
+
+  return `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${steamId}/${file}`
+}
+
+export function formatAchievementPercent(value: string | null): string {
+  const trimmed = value?.trim() ?? ''
+
+  if (!trimmed) {
+    return ''
+  }
+
+  return trimmed.endsWith('%') ? trimmed : `${trimmed}%`
+}
+
+export function compareGameNames(left: { name: string, id: string }, right: { name: string, id: string }): number {
+  const byName = left.name.localeCompare(right.name, 'ru', { sensitivity: 'base' })
+
+  if (byName !== 0) {
+    return byName
+  }
+
+  return left.id.localeCompare(right.id)
+}
+
 export function parseSteamId(value: string | number | null | undefined): number | null {
   if (typeof value === 'number') {
     return Number.isInteger(value) && value >= 1 ? value : null

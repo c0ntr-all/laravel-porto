@@ -14,7 +14,8 @@
     </div>
   </div>
 
-  <div v-else-if="game" class="game-page">
+  <template v-else-if="game">
+  <div class="game-page">
     <div class="game-page__cover">
       <q-img
         v-if="game.img"
@@ -52,18 +53,32 @@
         </div>
       </dl>
 
-      <q-btn
-        v-if="steamUrl"
-        class="game-page__steam"
-        unelevated
-        no-caps
-        color="primary"
-        icon="open_in_new"
-        label="Перейти в steam"
-        :href="steamUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-      />
+      <div class="game-page__actions">
+        <q-btn
+          v-if="steamUrl"
+          class="game-page__steam"
+          unelevated
+          no-caps
+          color="primary"
+          icon="open_in_new"
+          label="Перейти в steam"
+          :href="steamUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        />
+        <q-btn
+          v-if="!inLibrary"
+          outline
+          no-caps
+          color="primary"
+          icon="library_add"
+          label="Добавить в мою библиотеку"
+          :loading="libraryActionLoading"
+          :disable="membershipLoading"
+          @click="addToLibrary"
+        />
+        <span v-else class="game-page__library-state">В моей библиотеке</span>
+      </div>
 
       <div class="game-page__description">
         <p v-if="game.description">{{ game.description }}</p>
@@ -71,6 +86,16 @@
       </div>
     </div>
   </div>
+
+    <GameAchievements
+      :game-id="game.id"
+      :steam-id="game.steam_id"
+    />
+
+    <section class="game-screenshots">
+      <h2 class="game-screenshots__title">Ваши скриншоты</h2>
+    </section>
+  </template>
 
   <q-card v-else class="q-mb-md" flat>
     <AppNoResultsPlug
@@ -83,15 +108,18 @@
 <script lang="ts" setup>
 import { computed, watch } from 'vue'
 import { useGameStore } from 'src/stores/modules/gameStore'
+import { useGameLibraryStore } from 'src/stores/modules/gameLibraryStore'
 import { formatGameAirDate, steamStoreUrl } from 'src/utils/game'
 import AppBackButton from 'src/components/default/AppBackButton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
+import GameAchievements from 'src/components/client/Games/GameAchievements.vue'
 
 const props = defineProps<{
   id: string
 }>()
 
 const gameStore = useGameStore()
+const libraryStore = useGameLibraryStore()
 const game = computed(() => (
   gameStore.game?.id === props.id ? gameStore.game : null
 ))
@@ -99,11 +127,19 @@ const airDate = computed(() => formatGameAirDate(game.value?.air_date))
 const steamUrl = computed(() => (
   game.value?.steam_id ? steamStoreUrl(game.value.steam_id) : null
 ))
+const inLibrary = computed(() => libraryStore.membership[props.id] === true)
+const membershipLoading = computed(() => libraryStore.membershipLoadingId === props.id)
+const libraryActionLoading = computed(() => membershipLoading.value || libraryStore.isAdding)
+
+async function addToLibrary(): Promise<void> {
+  await libraryStore.addToLibrary(props.id)
+}
 
 watch(
   () => props.id,
   (id) => {
     void gameStore.getGame(id)
+    void libraryStore.loadMembership(id)
   },
   { immediate: true }
 )
@@ -172,8 +208,18 @@ watch(
     }
   }
 
-  &__steam {
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
     margin-bottom: 1.25rem;
+  }
+
+  &__library-state {
+    color: #777a8f;
+    font-size: 15px;
+    font-weight: 600;
   }
 
   &__description {
@@ -186,6 +232,18 @@ watch(
     p {
       margin: 0;
     }
+  }
+}
+
+.game-screenshots {
+  margin-top: 2.5rem;
+
+  &__title {
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.3;
+    font-weight: 700;
+    color: #282f53;
   }
 }
 

@@ -14,6 +14,24 @@ use Spatie\QueryBuilder\AllowedFilter;
 
 class OwnedGameRepository
 {
+    public function addForUser(int $userId, int $gameId): OwnedGame
+    {
+        $ownedGame = OwnedGame::query()->firstOrCreate(
+            [
+                'user_id' => $userId,
+                'game_id' => $gameId,
+            ],
+            [
+                'playtime_forever' => 0,
+            ],
+        );
+        $created = $ownedGame->wasRecentlyCreated;
+        $ownedGame->load('game');
+        $ownedGame->wasRecentlyCreated = $created;
+
+        return $ownedGame;
+    }
+
     public function getForUser(int $userId): Collection
     {
         return QueryBuilder::for(

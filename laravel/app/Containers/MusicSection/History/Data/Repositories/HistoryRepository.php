@@ -12,6 +12,7 @@ use App\Containers\MusicSection\Track\Models\Track;
 use App\Ship\Parents\QueryBuilder\QueryBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Spatie\QueryBuilder\AllowedFilter;
 
 class HistoryRepository
@@ -134,6 +135,64 @@ class HistoryRepository
         return $this->countDistinctByYear($userId, 'music_history.track_id');
     }
 
+    /**
+     * @return array<string, int>
+     */
+    public function countPlaysByBucket(int $userId, string $bucketSql, Carbon $fromUtc, Carbon $untilUtc): array
+    {
+        return $this->countGrouped($userId, $bucketSql, 'COUNT(*)', null, $fromUtc, $untilUtc);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function countDistinctArtistsByBucket(int $userId, string $bucketSql, Carbon $fromUtc, Carbon $untilUtc): array
+    {
+        return $this->countGrouped(
+            $userId,
+            $bucketSql,
+            'COUNT(DISTINCT music_track_artist.artist_id)',
+            function (Builder $query): void {
+                $query->join('music_track_artist', 'music_track_artist.track_id', '=', 'music_history.track_id');
+            },
+            $fromUtc,
+            $untilUtc,
+        );
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function countDistinctAlbumsByBucket(int $userId, string $bucketSql, Carbon $fromUtc, Carbon $untilUtc): array
+    {
+        return $this->countGrouped(
+            $userId,
+            $bucketSql,
+            'COUNT(DISTINCT music_tracks.album_id)',
+            function (Builder $query): void {
+                $query->join('music_tracks', 'music_tracks.id', '=', 'music_history.track_id')
+                    ->whereNotNull('music_tracks.album_id');
+            },
+            $fromUtc,
+            $untilUtc,
+        );
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function countDistinctTracksByBucket(int $userId, string $bucketSql, Carbon $fromUtc, Carbon $untilUtc): array
+    {
+        return $this->countGrouped(
+            $userId,
+            $bucketSql,
+            'COUNT(DISTINCT music_history.track_id)',
+            null,
+            $fromUtc,
+            $untilUtc,
+        );
+    }
+
     public function paginateScrobbledArtists(int $userId, int $perPage, int $page): LengthAwarePaginator
     {
         return Artist::query()
@@ -197,6 +256,40 @@ class HistoryRepository
     private function perPage(int $perPage): int
     {
         return max(1, min($perPage, 100));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function countGrouped(
+        int $userId,
+        string $bucketSql,
+        string $aggregateSql,
+        ?callable $constrain,
+        Carbon $fromUtc,
+        Carbon $untilUtc,
+    ): array {
+        $query = History::query()
+            ->where('music_history.user_id', $userId)
+            ->where('music_history.created_at', '>=', $fromUtc->format('Y-m-d H:i:s'))
+            ->where('music_history.created_at', '<', $untilUtc->format('Y-m-d H:i:s'));
+
+        if ($constrain !== null) {
+            $constrain($query);
+        }
+
+        $rows = $query
+            ->selectRaw($bucketSql.' as bucket, '.$aggregateSql.' as total')
+            ->groupByRaw($bucketSql)
+            ->orderBy('bucket')
+            ->get();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(string) $row->bucket] = (int) $row->total;
+        }
+
+        return $counts;
     }
 
     private function countDistinct(int $userId, string $column, ?callable $constrain = null): int

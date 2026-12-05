@@ -17,8 +17,10 @@ export const historyApi = {
     return response.data
   },
 
-  async getHistoryStats(): Promise<IJsonApiResponse> {
-    const response = await api.get('v1/music/history/stats')
+  async getHistoryStats(range?: { from: string, to: string }): Promise<IJsonApiResponse> {
+    const response = await api.get('v1/music/history/stats', {
+      params: range
+    })
 
     return response.data
   },

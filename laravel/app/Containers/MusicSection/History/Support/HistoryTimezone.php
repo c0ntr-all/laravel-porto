@@ -23,6 +23,18 @@ final class HistoryTimezone
 
     public function yearExpression(string $column = 'created_at'): string
     {
-        return 'YEAR(DATE_ADD('.$column.', INTERVAL '.self::OFFSET_HOURS.' HOUR))';
+        return $this->bucketExpression('year', $column);
+    }
+
+    public function bucketExpression(string $unit, string $column = 'music_history.created_at'): string
+    {
+        $shifted = 'DATE_ADD('.$column.', INTERVAL '.self::OFFSET_HOURS.' HOUR)';
+
+        return match ($unit) {
+            'day' => "DATE_FORMAT({$shifted}, '%Y-%m-%d')",
+            'week' => "DATE_FORMAT(DATE_SUB(DATE({$shifted}), INTERVAL WEEKDAY({$shifted}) DAY), '%Y-%m-%d')",
+            'month' => "DATE_FORMAT({$shifted}, '%Y-%m')",
+            default => "YEAR({$shifted})",
+        };
     }
 }

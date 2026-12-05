@@ -136,11 +136,11 @@ export const useMusicHistoryStore = defineStore('musicHistory', () => {
     }
   }
 
-  async function getStats(): Promise<void> {
+  async function getStats(range?: { from: string, to: string }): Promise<void> {
     isStatsLoading.value = true
 
     try {
-      const response = await historyApi.getHistoryStats()
+      const response = await historyApi.getHistoryStats(range)
       stats.value = mapHistoryStats(response)
     } catch (error) {
       handleApiError(error)

@@ -184,9 +184,13 @@
 
       <aside class="history-page__aside">
         <HorizontalBarChart
-          :title="chartTitle"
+          title="Date Range"
           :points="chartPoints"
-        />
+        >
+          <template #actions>
+            <HistoryChartRangeButton :range="chartRange" @apply="onChartRange" />
+          </template>
+        </HorizontalBarChart>
       </aside>
     </div>
   </div>
@@ -205,6 +209,8 @@ import HistoryAlbumRow from 'src/components/client/Music/HistoryAlbumRow.vue'
 import MusicTracksListSkeleton from 'src/components/client/Music/MusicTracksListSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import HorizontalBarChart from 'src/components/charts/HorizontalBarChart.vue'
+import HistoryChartRangeButton from 'src/components/client/Music/HistoryChartRangeButton.vue'
+import { HistoryChartRange, historyRangeFromQuery, historyRangeSearch } from 'src/components/client/Music/historyChartRange'
 import { formatHistoryTime, groupHistoryByDay } from 'src/utils/musicHistory'
 import { ITrack } from 'src/types'
 
@@ -271,12 +277,7 @@ const catalogCard = computed(() => {
   return { label: 'Tracks Scrobbled', value: formatCount(historyStore.stats.tracksTotal) }
 })
 
-const chartTitle = computed(() => {
-  if (tab.value === 'artists') return 'Artists by year'
-  if (tab.value === 'albums') return 'Albums by year'
-  if (tab.value === 'tracks') return 'Tracks by year'
-  return 'Plays by year'
-})
+const chartRange = computed(() => historyRangeFromQuery(route.query))
 
 const chartPoints = computed(() => {
   if (tab.value === 'artists') return historyStore.stats.artistPoints
@@ -301,6 +302,15 @@ const playTrack = (track: ITrack) => {
     ? historyStore.tracks.items
     : historyItems.value.map(item => item.track)
   musicPlayer.toggleTrack(track, queue)
+}
+
+const onChartRange = (range: HistoryChartRange): void => {
+  const nextQuery = { ...route.query }
+  delete nextQuery.range
+  delete nextQuery.from
+  delete nextQuery.to
+  Object.assign(nextQuery, historyRangeSearch(range))
+  void router.replace({ query: nextQuery })
 }
 
 const onPageChange = (page: number): void => {
@@ -331,9 +341,13 @@ watch(tab, (value) => {
   }
 }, { immediate: true })
 
+watch(() => `${chartRange.value.preset}:${chartRange.value.from}:${chartRange.value.to}`, () => {
+  const range = chartRange.value
+  void historyStore.getStats(range.from && range.to ? { from: range.from, to: range.to } : undefined)
+}, { immediate: true })
+
 onMounted(() => {
   void historyStore.getHistory(1)
-  void historyStore.getStats()
 })
 </script>
 

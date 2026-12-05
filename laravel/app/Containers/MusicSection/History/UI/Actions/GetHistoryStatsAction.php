@@ -17,7 +17,12 @@ class GetHistoryStatsAction extends BaseAction
 
     public function asController(StatsRequest $request): JsonResponse
     {
-        $stats = $this->summarizeHistoryTask->run((int) auth()->id());
+        $validated = $request->validated();
+        $stats = $this->summarizeHistoryTask->run(
+            (int) auth()->id(),
+            $validated['from'] ?? null,
+            $validated['to'] ?? null,
+        );
 
         return fractal($stats, new HistoryStatsTransformer())
             ->withResourceName('history-stats')

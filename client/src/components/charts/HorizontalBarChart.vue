@@ -1,6 +1,9 @@
 <template>
   <section class="hbar" :aria-label="title">
-    <header class="hbar__title">{{ title }}</header>
+    <header class="hbar__header">
+      <div class="hbar__title">{{ title }}</div>
+      <slot name="actions" />
+    </header>
 
     <div v-if="points.length" class="hbar__plot">
       <div
@@ -37,19 +40,17 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { formatPlayCountTick, resolveBarScale } from 'src/charts/barScale'
-import { BarStepRule, ChartPoint, PLAY_COUNT_STEP_RULES } from 'src/charts/types'
+import { ChartPoint } from 'src/charts/types'
 
 const props = withDefaults(defineProps<{
   title: string
   points: ChartPoint[]
-  rules?: BarStepRule[]
   formatTick?: (value: number) => string
 }>(), {
-  rules: () => PLAY_COUNT_STEP_RULES,
   formatTick: formatPlayCountTick
 })
 
-const scale = computed(() => resolveBarScale(props.points, props.rules))
+const scale = computed(() => resolveBarScale(props.points))
 
 const barWidth = (value: number): string => {
   if (scale.value.max <= 0) {
@@ -66,16 +67,24 @@ const barWidth = (value: number): string => {
   border-radius: 12px;
   background: #fff;
 
-  &__title {
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
     margin-bottom: 16px;
+  }
+
+  &__title {
     font-size: 0.95rem;
     font-weight: 600;
+    line-height: 32px;
   }
 
   &__row,
   &__axis {
     display: grid;
-    grid-template-columns: 52px minmax(0, 1fr) 42px;
+    grid-template-columns: 72px minmax(0, 1fr) 42px;
     gap: 8px;
     align-items: center;
   }

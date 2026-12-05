@@ -126,6 +126,29 @@ class ListHistoryTest extends TestCase
         $this->assertEqualsWithDelta(round(3 / $days, 2), $response->json('data.attributes.per_day'), 0.001);
 
         $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/stats?from=2026-12-04&to=2026-12-05')
+            ->assertOk()
+            ->assertJsonPath('data.attributes.total', 3)
+            ->assertJsonPath('data.attributes.unit', 'day')
+            ->assertJsonPath('data.attributes.points.0', ['label' => '4 Dec', 'value' => 0])
+            ->assertJsonPath('data.attributes.points.1', ['label' => '5 Dec', 'value' => 1])
+            ->assertJsonPath('data.attributes.artists_points.1.value', 1)
+            ->assertJsonPath('data.attributes.tracks_points.0.value', 0);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/stats?from=2026-09-07&to=2026-12-05')
+            ->assertOk()
+            ->assertJsonPath('data.attributes.unit', 'month')
+            ->assertJsonPath('data.attributes.points.0.label', 'Sep 2026')
+            ->assertJsonPath('data.attributes.points.1.label', 'Oct 2026')
+            ->assertJsonPath('data.attributes.points.2.label', 'Nov 2026')
+            ->assertJsonPath('data.attributes.points.3', ['label' => 'Dec 2026', 'value' => 1]);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/stats?from=2026-12-06&to=2026-12-01')
+            ->assertStatus(422);
+
+        $this->actingAs($user, 'api')
             ->getJson('/api/v1/music/history/artists')
             ->assertOk()
             ->assertJsonPath('meta.total', 1)

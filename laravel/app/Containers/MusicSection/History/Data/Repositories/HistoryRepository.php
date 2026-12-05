@@ -137,31 +137,40 @@ class HistoryRepository
     public function paginateScrobbledArtists(int $userId, int $perPage, int $page): LengthAwarePaginator
     {
         return Artist::query()
+            ->select('music_artists.*')
+            ->selectSub($this->artistPlayCountQuery($userId), 'plays_count')
             ->whereIn('music_artists.id', $this->scrobbledArtistIds($userId))
+            ->orderByDesc('plays_count')
             ->orderBy('music_artists.name')
             ->orderBy('music_artists.id')
-            ->paginate($this->perPage($perPage), ['*'], 'page', max(1, $page));
+            ->paginate($this->perPage($perPage), ['music_artists.*'], 'page', max(1, $page));
     }
 
     public function paginateScrobbledAlbums(int $userId, int $perPage, int $page): LengthAwarePaginator
     {
         return Album::query()
-            ->with('albumType')
+            ->select('music_albums.*')
+            ->selectSub($this->albumPlayCountQuery($userId), 'plays_count')
+            ->with(['albumType', 'artists'])
             ->withCount(['versions', 'discs'])
             ->whereIn('music_albums.id', $this->scrobbledAlbumIds($userId))
+            ->orderByDesc('plays_count')
             ->orderBy('music_albums.name')
             ->orderBy('music_albums.id')
-            ->paginate($this->perPage($perPage), ['*'], 'page', max(1, $page));
+            ->paginate($this->perPage($perPage), ['music_albums.*'], 'page', max(1, $page));
     }
 
     public function paginateScrobbledTracks(int $userId, int $perPage, int $page): LengthAwarePaginator
     {
         return Track::withTrashed()
+            ->select('music_tracks.*')
+            ->selectSub($this->trackPlayCountQuery($userId), 'plays_count')
             ->with(['artists', 'album.albumType', 'rate'])
             ->whereIn('music_tracks.id', $this->scrobbledTrackIds($userId))
+            ->orderByDesc('plays_count')
             ->orderBy('music_tracks.name')
             ->orderBy('music_tracks.id')
-            ->paginate($this->perPage($perPage), ['*'], 'page', max(1, $page));
+            ->paginate($this->perPage($perPage), ['music_tracks.*'], 'page', max(1, $page));
     }
 
     public function create(CreateHistoryDto $dto): History
@@ -223,6 +232,32 @@ class HistoryRepository
         }
 
         return $counts;
+    }
+
+    private function artistPlayCountQuery(int $userId): Builder
+    {
+        return History::query()
+            ->selectRaw('COUNT(*)')
+            ->join('music_track_artist as play_artists', 'play_artists.track_id', '=', 'music_history.track_id')
+            ->whereColumn('play_artists.artist_id', 'music_artists.id')
+            ->where('music_history.user_id', $userId);
+    }
+
+    private function albumPlayCountQuery(int $userId): Builder
+    {
+        return History::query()
+            ->selectRaw('COUNT(*)')
+            ->join('music_tracks as play_tracks', 'play_tracks.id', '=', 'music_history.track_id')
+            ->whereColumn('play_tracks.album_id', 'music_albums.id')
+            ->where('music_history.user_id', $userId);
+    }
+
+    private function trackPlayCountQuery(int $userId): Builder
+    {
+        return History::query()
+            ->selectRaw('COUNT(*)')
+            ->whereColumn('music_history.track_id', 'music_tracks.id')
+            ->where('music_history.user_id', $userId);
     }
 
     private function scrobbledArtistIds(int $userId): Builder

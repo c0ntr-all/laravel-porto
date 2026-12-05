@@ -130,19 +130,22 @@ class ListHistoryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('meta.current_page', 1)
-            ->assertJsonPath('data.0.attributes.name', 'Metallica');
+            ->assertJsonPath('data.0.attributes.name', 'Metallica')
+            ->assertJsonPath('data.0.attributes.plays_count', 3);
 
         $this->actingAs($user, 'api')
             ->getJson('/api/v1/music/history/albums')
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
-            ->assertJsonPath('data.0.attributes.name', 'Black Album');
+            ->assertJsonPath('data.0.attributes.name', 'Black Album')
+            ->assertJsonPath('data.0.attributes.plays_count', 3);
 
         $this->actingAs($user, 'api')
             ->getJson('/api/v1/music/history/tracks')
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
-            ->assertJsonPath('data.0.attributes.name', 'One');
+            ->assertJsonPath('data.0.attributes.name', 'One')
+            ->assertJsonPath('data.0.attributes.plays_count', 3);
 
         Carbon::setTestNow();
     }
@@ -157,17 +160,51 @@ class ListHistoryTest extends TestCase
         $history->save();
     }
 
-    private function makeTrack(User $user, string $name): Track
+    public function test_scrobbled_catalog_is_ordered_by_play_count(): void
     {
+        $user = User::factory()->create();
+        $quiet = $this->makeTrack($user, 'Quiet Song', 'Quiet Artist', 'Quiet Album');
+        $loud = $this->makeTrack($user, 'Loud Song', 'Loud Artist', 'Loud Album');
+
+        $this->playAt($user, $quiet, '2026-12-01 10:00:00');
+        $this->playAt($user, $loud, '2026-12-02 10:00:00');
+        $this->playAt($user, $loud, '2026-12-03 10:00:00');
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/artists')
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.name', 'Loud Artist')
+            ->assertJsonPath('data.0.attributes.plays_count', 2)
+            ->assertJsonPath('data.1.attributes.plays_count', 1);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/albums')
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.name', 'Loud Album')
+            ->assertJsonPath('data.1.attributes.name', 'Quiet Album');
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/tracks')
+            ->assertOk()
+            ->assertJsonPath('data.0.attributes.name', 'Loud Song')
+            ->assertJsonPath('data.1.attributes.name', 'Quiet Song');
+    }
+
+    private function makeTrack(
+        User $user,
+        string $name,
+        string $artistName = 'Metallica',
+        string $albumName = 'Black Album',
+    ): Track {
         $artist = Artist::query()->create([
             'user_id' => $user->id,
-            'name' => 'Metallica',
-            'path' => 'F:\\Music\\Metallica',
+            'name' => $artistName,
+            'path' => 'F:\\Music\\' . $artistName,
         ]);
 
         $album = Album::query()->create([
-            'name' => 'Black Album',
-            'path' => 'F:\\Music\\Metallica\\Black Album',
+            'name' => $albumName,
+            'path' => 'F:\\Music\\' . $artistName . '\\' . $albumName,
             'album_type_id' => 1,
         ]);
         $album->artists()->attach($artist->id);
@@ -176,7 +213,7 @@ class ListHistoryTest extends TestCase
             'album_id' => $album->id,
             'name' => $name,
             'number' => 1,
-            'path' => 'F:\\Music\\Metallica\\Black Album\\01. ' . $name . '.mp3',
+            'path' => 'F:\\Music\\' . $artistName . '\\' . $albumName . '\\01. ' . $name . '.mp3',
             'duration' => '00:05:31',
         ]);
         $track->artists()->attach($artist->id, [

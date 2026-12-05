@@ -15,7 +15,7 @@ class ArtistTransformer extends TransformerAbstract
 
     public function transform(Artist $artist): array
     {
-        return [
+        $payload = [
             'id' => $artist->id,
             'name' => $artist->name,
             'description' => $artist->description,
@@ -24,6 +24,12 @@ class ArtistTransformer extends TransformerAbstract
             'image' => $artist->full_image,
             'created_at' => $artist->created_at->format('Y-m-d H:i:s'),
         ];
+
+        if ($artist->offsetExists('plays_count')) {
+            $payload['plays_count'] = (int) $artist->getAttribute('plays_count');
+        }
+
+        return $payload;
     }
 
     public function includeTags(Artist $artist): Collection

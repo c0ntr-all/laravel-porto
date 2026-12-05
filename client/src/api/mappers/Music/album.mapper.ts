@@ -59,6 +59,7 @@ export function normalizeAlbum(raw: Record<string, unknown>): IAlbum {
     is_version: Boolean(raw.is_version ?? raw.parent_id),
     versions_count: raw.versions_count == null ? undefined : Number(raw.versions_count),
     discs_count: raw.discs_count == null ? discs.length : Number(raw.discs_count),
+    plays_count: raw.plays_count == null ? undefined : Number(raw.plays_count),
     artists: normalizeArtistsShort(raw.artists),
     tags: normalizeMusicTags(raw.tags),
     versions: asRecords(raw.versions).map(normalizeAlbumVersion),

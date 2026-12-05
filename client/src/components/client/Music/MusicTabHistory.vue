@@ -1,13 +1,14 @@
 <template>
   <div class="history-page">
     <q-tabs
-      v-model="tab"
+      :model-value="tab"
       class="history-tabs"
       active-color="primary"
       indicator-color="primary"
       align="left"
       no-caps
       dense
+      @update:model-value="openTab"
     >
       <q-tab name="scrobbles" label="Scrobbles" />
       <q-tab name="artists" label="Artists" />
@@ -74,18 +75,13 @@
               </section>
             </div>
 
-            <div v-if="historyStore.page.total > 0" class="history-pager">
-              <q-pagination
-                :model-value="historyStore.page.currentPage"
-                :max="historyStore.page.lastPage"
-                :max-pages="7"
-                :disable="historyStore.isPageLoading"
-                direction-links
-                boundary-links
-                color="primary"
-                @update:model-value="onPageChange"
-              />
-            </div>
+            <HistoryPager
+              :page="historyStore.page.currentPage"
+              :last-page="historyStore.page.lastPage"
+              :total="historyStore.page.total"
+              :disable="historyStore.isPageLoading"
+              @update:page="onPageChange"
+            />
           </q-card-section>
 
           <AppNoResultsPlug
@@ -101,24 +97,20 @@
         <q-card v-else class="q-mb-md" flat>
           <q-card-section v-if="historyStore.artists.items.length" class="q-pa-lg">
             <div class="history-catalog">
-              <MusicArtistCard
+              <HistoryArtistRow
                 v-for="artist in historyStore.artists.items"
                 :key="artist.id"
                 :artist="artist"
+                :max="artistMax"
               />
             </div>
-            <div class="history-pager">
-              <q-pagination
-                :model-value="historyStore.artists.page.currentPage"
-                :max="historyStore.artists.page.lastPage"
-                :max-pages="7"
-                :disable="historyStore.artists.isLoading"
-                direction-links
-                boundary-links
-                color="primary"
-                @update:model-value="onPageChange"
-              />
-            </div>
+            <HistoryPager
+              :page="historyStore.artists.page.currentPage"
+              :last-page="historyStore.artists.page.lastPage"
+              :total="historyStore.artists.page.total"
+              :disable="historyStore.artists.isLoading"
+              @update:page="onPageChange"
+            />
           </q-card-section>
           <AppNoResultsPlug
             v-else
@@ -133,24 +125,20 @@
         <q-card v-else class="q-mb-md" flat>
           <q-card-section v-if="historyStore.albums.items.length" class="q-pa-lg">
             <div class="history-catalog">
-              <MusicAlbumCard
+              <HistoryAlbumRow
                 v-for="album in historyStore.albums.items"
                 :key="album.id"
                 :album="album"
+                :max="albumMax"
               />
             </div>
-            <div class="history-pager">
-              <q-pagination
-                :model-value="historyStore.albums.page.currentPage"
-                :max="historyStore.albums.page.lastPage"
-                :max-pages="7"
-                :disable="historyStore.albums.isLoading"
-                direction-links
-                boundary-links
-                color="primary"
-                @update:model-value="onPageChange"
-              />
-            </div>
+            <HistoryPager
+              :page="historyStore.albums.page.currentPage"
+              :last-page="historyStore.albums.page.lastPage"
+              :total="historyStore.albums.page.total"
+              :disable="historyStore.albums.isLoading"
+              @update:page="onPageChange"
+            />
           </q-card-section>
           <AppNoResultsPlug
             v-else
@@ -164,27 +152,27 @@
         <MusicTracksListSkeleton v-if="historyStore.tracks.isLoading && !historyStore.tracks.items.length" />
         <q-card v-else class="q-mb-md" flat>
           <q-card-section v-if="historyStore.tracks.items.length" class="q-pa-lg">
-            <div class="history-list q-gutter-xs">
-              <MusicTrackCard
+            <div class="history-catalog">
+              <HistoryRankRow
                 v-for="track in historyStore.tracks.items"
                 :key="track.id"
-                :track="track"
-                :actions="trackActions"
-                @play="playTrack(track)"
-              />
+                :count="track.plays_count ?? 0"
+                :max="trackMax"
+              >
+                <MusicTrackCard
+                  :track="track"
+                  :actions="trackActions"
+                  @play="playTrack(track)"
+                />
+              </HistoryRankRow>
             </div>
-            <div class="history-pager">
-              <q-pagination
-                :model-value="historyStore.tracks.page.currentPage"
-                :max="historyStore.tracks.page.lastPage"
-                :max-pages="7"
-                :disable="historyStore.tracks.isLoading"
-                direction-links
-                boundary-links
-                color="primary"
-                @update:model-value="onPageChange"
-              />
-            </div>
+            <HistoryPager
+              :page="historyStore.tracks.page.currentPage"
+              :last-page="historyStore.tracks.page.lastPage"
+              :total="historyStore.tracks.page.total"
+              :disable="historyStore.tracks.isLoading"
+              @update:page="onPageChange"
+            />
           </q-card-section>
           <AppNoResultsPlug
             v-else
@@ -205,12 +193,15 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useMusicHistoryStore } from 'src/stores/modules/musicHistoryStore'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
 import MusicTrackCard from 'src/components/client/Music/MusicTrackCard.vue'
-import MusicArtistCard from 'src/components/client/Music/MusicArtistCard.vue'
-import MusicAlbumCard from 'src/components/client/Music/MusicAlbumCard.vue'
+import HistoryRankRow from 'src/components/client/Music/HistoryRankRow.vue'
+import HistoryPager from 'src/components/client/Music/HistoryPager.vue'
+import HistoryArtistRow from 'src/components/client/Music/HistoryArtistRow.vue'
+import HistoryAlbumRow from 'src/components/client/Music/HistoryAlbumRow.vue'
 import MusicTracksListSkeleton from 'src/components/client/Music/MusicTracksListSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import HorizontalBarChart from 'src/components/charts/HorizontalBarChart.vue'
@@ -221,8 +212,31 @@ type HistoryTab = 'scrobbles' | 'artists' | 'albums' | 'tracks'
 
 const historyStore = useMusicHistoryStore()
 const musicPlayer = useMusicPlayer()
+const route = useRoute()
+const router = useRouter()
 const trackActions = ['addToPlaylist']
-const tab = ref<HistoryTab>('scrobbles')
+
+const tab = computed<HistoryTab>(() => {
+  const section = Array.isArray(route.params.section) ? route.params.section[0] : route.params.section
+  if (section === 'artists' || section === 'albums' || section === 'tracks') {
+    return section
+  }
+
+  return 'scrobbles'
+})
+
+const openTab = (value: HistoryTab): void => {
+  if (value === tab.value) {
+    return
+  }
+
+  void router.push({
+    path: value === 'scrobbles' ? '/music/history' : `/music/history/${value}`,
+    query: route.query
+  })
+}
+
+const maxCount = (values: number[]): number => values.reduce((max, value) => Math.max(max, value), 0)
 
 const formatCount = (value: number): string => (
   new Intl.NumberFormat('ru-RU').format(value)
@@ -233,6 +247,16 @@ const historyItems = computed(() => (
 ))
 
 const historyGroups = computed(() => groupHistoryByDay(historyItems.value))
+
+const artistMax = computed(() => maxCount(
+  historyStore.artists.items.map(artist => artist.plays_count ?? 0)
+))
+const albumMax = computed(() => maxCount(
+  historyStore.albums.items.map(album => album.plays_count ?? 0)
+))
+const trackMax = computed(() => maxCount(
+  historyStore.tracks.items.map(track => track.plays_count ?? 0)
+))
 
 const totalLabel = computed(() => formatCount(historyStore.stats.total))
 
@@ -305,7 +329,7 @@ watch(tab, (value) => {
   if (value === 'tracks' && !historyStore.tracks.loaded) {
     void historyStore.tracks.get(1)
   }
-})
+}, { immediate: true })
 
 onMounted(() => {
   void historyStore.getHistory(1)
@@ -320,8 +344,8 @@ onMounted(() => {
 
 .history-catalog {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .history-summary {
@@ -361,13 +385,7 @@ onMounted(() => {
 }
 
 .history-list {
-  max-width: 760px;
-}
-
-.history-pager {
-  display: flex;
-  justify-content: center;
-  margin-top: 20px;
+  width: 100%;
 }
 
 .history-day {

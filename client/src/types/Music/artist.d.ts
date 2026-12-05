@@ -13,6 +13,7 @@ export interface IArtist {
   path: string
   image: string
   created_at?: string
+  plays_count?: number
   tags: IMusicTag[]
 }
 

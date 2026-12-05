@@ -28,6 +28,7 @@ class ListHistoryAlbumsAction extends BaseAction
 
         return fractal($albums, new AlbumTransformer())
             ->withResourceName('albums')
+            ->parseIncludes(['artists'])
             ->paginateWith(new IlluminatePaginatorAdapter($albums))
             ->addMeta($this->pageMeta($albums))
             ->respond(200, [], JSON_PRETTY_PRINT);

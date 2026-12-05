@@ -43,6 +43,7 @@ export interface IAlbum {
   is_version?: boolean
   versions_count?: number
   discs_count?: number
+  plays_count?: number
   artists: IArtistShort[]
   tags: IMusicTag[]
   versions: IAlbumVersion[]

@@ -130,13 +130,14 @@ const routes: RouteRecordRaw[] = [{
         exact: false
       }
     }, {
-      path: 'history',
+      path: 'history/:section(artists|albums|tracks)?',
       name: 'music-history',
       component: () => import('components/client/Music/MusicTabHistory.vue'),
       meta: {
         title: 'History',
         icon: 'history',
-        menu: true
+        menu: true,
+        exact: false
       }
     }, {
       path: '/music/tags/:slug',

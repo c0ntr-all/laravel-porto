@@ -19,7 +19,7 @@ class AlbumTransformer extends TransformerAbstract
 
     public function transform(Album $album): array
     {
-        return [
+        $payload = [
             'id' => $album->id,
             'parent_id' => $album->parent_id,
             'album_type_id' => $album->album_type_id,
@@ -36,6 +36,12 @@ class AlbumTransformer extends TransformerAbstract
             'discs_count' => $album->discs_count ?? $album->discs->count(),
             'created_at' => $album->created_at->format('Y-m-d H:i:s'),
         ];
+
+        if ($album->offsetExists('plays_count')) {
+            $payload['plays_count'] = (int) $album->getAttribute('plays_count');
+        }
+
+        return $payload;
     }
 
     public function includeArtists(Album $album): Collection

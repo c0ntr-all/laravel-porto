@@ -86,7 +86,8 @@ class PersistLibraryTask extends ParentTask
             $artistCache = [];
             $folderPath = (string) $tree['path'];
             $folderArtistName = trim((string) $tree['name']);
-            $cover = $this->latestAlbumCover($tree);
+            $coverChoice = $this->latestAlbumCover($tree);
+            $refreshArtistCover = $this->shouldRefreshArtistCover($folderArtistName, $coverChoice);
             $processed = 0;
             $total = $this->countTracks($tree);
             $albumsTotal = count($tree['albums']);
@@ -111,7 +112,6 @@ class PersistLibraryTask extends ParentTask
                     $userId,
                     $folderPath,
                     $folderArtistName,
-                    $cover,
                     $artistCache,
                     $counters,
                 );
@@ -127,7 +127,6 @@ class PersistLibraryTask extends ParentTask
                         $userId,
                         $folderPath,
                         $folderArtistName,
-                        $cover,
                         $artistCache,
                         $counters,
                     );
@@ -142,7 +141,6 @@ class PersistLibraryTask extends ParentTask
                         $artistCache,
                         $folderPath,
                         $folderArtistName,
-                        $cover,
                         $userId,
                     );
                     event(new UploadProgressed(
@@ -168,6 +166,9 @@ class PersistLibraryTask extends ParentTask
                 $artistCache,
             ))));
             $upload->albums()->sync(array_values(array_unique($albumIds)));
+            if ($refreshArtistCover && $coverChoice !== null) {
+                $this->assignFolderArtistCover($artistCache, $folderArtistName, $coverChoice['image']);
+            }
             $this->rememberImportedNames($upload, $artistCache, $folderArtistName);
 
             return $counters;
@@ -183,7 +184,6 @@ class PersistLibraryTask extends ParentTask
         int $userId,
         string $folderPath,
         string $folderArtistName,
-        ?string $cover,
         array &$artistCache,
         array &$counters,
     ): array {
@@ -210,7 +210,6 @@ class PersistLibraryTask extends ParentTask
                 $userId,
                 $folderPath,
                 $folderArtistName,
-                $cover,
                 $artistCache,
                 $counters,
             );
@@ -227,7 +226,6 @@ class PersistLibraryTask extends ParentTask
         int $userId,
         string $folderPath,
         string $folderArtistName,
-        ?string $cover,
         array &$artistCache,
         array &$counters,
     ): Artist {
@@ -242,7 +240,6 @@ class PersistLibraryTask extends ParentTask
                 $userId,
                 $folderPath,
                 $folderArtistName,
-                $cover,
                 $counters,
             );
         }
@@ -255,7 +252,6 @@ class PersistLibraryTask extends ParentTask
         int $userId,
         string $folderPath,
         string $folderArtistName,
-        ?string $cover,
         array &$counters,
     ): Artist {
         $isFolderArtist = strcasecmp($name, $folderArtistName) === 0;
@@ -290,14 +286,61 @@ class PersistLibraryTask extends ParentTask
             }
         }
 
-        $assignCover = $cover && is_file($cover) && empty($artist->image) && $isFolderArtist;
+        return $artist;
+    }
 
-        if ($assignCover) {
-            $artist->image = $this->uploadArtistCoverTask->run(new File($cover), (string) $artist->id);
-            $artist->save();
+    /**
+     * @param array<string, Artist> $artistCache
+     */
+    private function assignFolderArtistCover(array $artistCache, string $folderArtistName, string $cover): void
+    {
+        if ($folderArtistName === '' || !is_file($cover)) {
+            return;
         }
 
-        return $artist;
+        $artist = null;
+        foreach ($artistCache as $name => $cached) {
+            if (strcasecmp((string) $name, $folderArtistName) === 0) {
+                $artist = $cached;
+                break;
+            }
+        }
+
+        if (!$artist) {
+            return;
+        }
+
+        $artist->image = $this->uploadArtistCoverTask->run(new File($cover), (string) $artist->id);
+        $artist->save();
+    }
+
+    /**
+     * Replace the folder artist image when this import has a newer album cover
+     * than the albums already stored for that artist.
+     *
+     * @param array{image: string, date: string}|null $choice
+     */
+    private function shouldRefreshArtistCover(string $folderArtistName, ?array $choice): bool
+    {
+        if ($choice === null || $folderArtistName === '') {
+            return false;
+        }
+
+        $artist = $this->findArtistByNameTask->run($folderArtistName);
+        if (!$artist || empty($artist->image)) {
+            return true;
+        }
+
+        $latestStored = $artist->albums()
+            ->whereNotNull('image')
+            ->where('image', '!=', '')
+            ->max('date');
+
+        if ($latestStored === null || $latestStored === '') {
+            return true;
+        }
+
+        return $choice['date'] > $this->albumCoverSortDate($latestStored);
     }
 
     /**
@@ -435,7 +478,6 @@ class PersistLibraryTask extends ParentTask
         array &$artistCache,
         string $folderPath,
         string $folderArtistName,
-        ?string $cover,
         int $userId,
     ): void {
         try {
@@ -450,7 +492,6 @@ class PersistLibraryTask extends ParentTask
                 $userId,
                 $folderPath,
                 $folderArtistName,
-                $cover,
                 $artistCache,
                 $counters,
             );
@@ -585,7 +626,6 @@ class PersistLibraryTask extends ParentTask
         int $userId,
         string $folderPath,
         string $folderArtistName,
-        ?string $cover,
         array &$artistCache,
         array &$counters,
     ): array {
@@ -602,7 +642,6 @@ class PersistLibraryTask extends ParentTask
                 $userId,
                 $folderPath,
                 $folderArtistName,
-                $cover,
                 $artistCache,
                 $counters,
             );
@@ -669,10 +708,13 @@ class PersistLibraryTask extends ParentTask
     }
 
     /**
-     * Prefer the most recent album (by date) that has a cover file on disk.
-     * Ties keep the later album in the import list.
+     * Last cover that an album in this import actually has.
+     * The newest album date wins. An album without a cover is skipped.
+     * Equal dates keep the later album in the import list.
+     *
+     * @return array{image: string, date: string}|null
      */
-    private function latestAlbumCover(array $tree): ?string
+    private function latestAlbumCover(array $tree): ?array
     {
         $bestImage = null;
         $bestDate = null;
@@ -691,7 +733,14 @@ class PersistLibraryTask extends ParentTask
             }
         }
 
-        return $bestImage;
+        if ($bestImage === null || $bestDate === null) {
+            return null;
+        }
+
+        return [
+            'image' => $bestImage,
+            'date' => $bestDate,
+        ];
     }
 
     private function albumCoverSortDate(mixed $date): string
@@ -707,6 +756,10 @@ class PersistLibraryTask extends ParentTask
 
         if (preg_match('/^\d{4}-\d{2}$/', $date) === 1) {
             return $date.'-28';
+        }
+
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})/', $date, $matches) === 1) {
+            return $matches[1];
         }
 
         return $date;

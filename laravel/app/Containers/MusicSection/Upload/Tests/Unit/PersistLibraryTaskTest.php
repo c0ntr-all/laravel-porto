@@ -667,6 +667,138 @@ class PersistLibraryTaskTest extends TestCase
         }
     }
 
+    public function test_it_replaces_artist_cover_when_a_newer_album_has_one(): void
+    {
+        Event::fake();
+
+        $cover = sys_get_temp_dir().DIRECTORY_SEPARATOR.'newer-cover-'.uniqid('', true).'.jpg';
+        file_put_contents($cover, 'newer-bytes');
+
+        try {
+            $this->mock(UploadAlbumCoverTask::class, function ($mock): void {
+                $mock->shouldReceive('run')->andReturn('music/albums/covers/72.jpg');
+            });
+            $this->mock(UploadArtistCoverTask::class, function ($mock) use ($cover): void {
+                $mock->shouldReceive('run')
+                    ->once()
+                    ->withArgs(static function ($file) use ($cover): bool {
+                        return $file instanceof File
+                            && realpath($file->getPathname()) === realpath($cover);
+                    })
+                    ->andReturn('music/artists/1/images/newer.jpg');
+            });
+
+            $user = User::factory()->create();
+            $artist = Artist::query()->create([
+                'user_id' => $user->id,
+                'name' => 'Metallica',
+                'path' => 'F:\\Music\\Metallica',
+                'image' => 'music/artists/1/images/old.jpg',
+            ]);
+            $older = Album::query()->create([
+                'name' => 'Kill \'Em All',
+                'path' => 'F:\\Music\\Metallica\\Kill Em All',
+                'album_type_id' => 1,
+                'date' => '1983-07-25',
+                'image' => 'music/albums/covers/old.jpg',
+            ]);
+            $artist->albums()->attach($older->id);
+
+            app(PersistLibraryTask::class)->run($this->makeSession($user), [
+                'name' => 'Metallica',
+                'path' => 'F:\\Music\\Metallica',
+                'albums' => [[
+                    'name' => '72 Seasons',
+                    'date' => '2023-04-14',
+                    'path' => 'F:\\Music\\Metallica\\72 Seasons',
+                    'album_type_id' => 1,
+                    'original_album' => null,
+                    'edition' => null,
+                    'image' => $cover,
+                    'artists' => ['Metallica'],
+                    'tracks' => [
+                        $this->makeTrackDto(
+                            title: 'Lux Aeterna',
+                            album: '72 Seasons',
+                            artist: 'Metallica',
+                            windowsPath: 'F:\\Music\\Metallica\\72 Seasons\\01.mp3',
+                            albumPath: 'F:\\Music\\Metallica\\72 Seasons',
+                            number: 1,
+                        ),
+                    ],
+                ]],
+            ], $user->id);
+
+            $artist->refresh();
+            $this->assertSame('music/artists/1/images/newer.jpg', $artist->image);
+        } finally {
+            @unlink($cover);
+        }
+    }
+
+    public function test_it_keeps_artist_cover_when_import_only_has_an_older_album_cover(): void
+    {
+        Event::fake();
+
+        $cover = sys_get_temp_dir().DIRECTORY_SEPARATOR.'older-cover-'.uniqid('', true).'.jpg';
+        file_put_contents($cover, 'older-bytes');
+
+        try {
+            $this->mock(UploadAlbumCoverTask::class, function ($mock): void {
+                $mock->shouldReceive('run')->andReturn('music/albums/covers/old.jpg');
+            });
+            $this->mock(UploadArtistCoverTask::class, function ($mock): void {
+                $mock->shouldReceive('run')->never();
+            });
+
+            $user = User::factory()->create();
+            $artist = Artist::query()->create([
+                'user_id' => $user->id,
+                'name' => 'Metallica',
+                'path' => 'F:\\Music\\Metallica',
+                'image' => 'music/artists/1/images/current.jpg',
+            ]);
+            $newer = Album::query()->create([
+                'name' => '72 Seasons',
+                'path' => 'F:\\Music\\Metallica\\72 Seasons',
+                'album_type_id' => 1,
+                'date' => '2023-04-14',
+                'image' => 'music/albums/covers/72.jpg',
+            ]);
+            $artist->albums()->attach($newer->id);
+
+            app(PersistLibraryTask::class)->run($this->makeSession($user), [
+                'name' => 'Metallica',
+                'path' => 'F:\\Music\\Metallica',
+                'albums' => [[
+                    'name' => 'Kill \'Em All',
+                    'date' => '1983-07-25',
+                    'path' => 'F:\\Music\\Metallica\\Kill Em All',
+                    'album_type_id' => 1,
+                    'original_album' => null,
+                    'edition' => null,
+                    'image' => $cover,
+                    'artists' => ['Metallica'],
+                    'tracks' => [
+                        $this->makeTrackDto(
+                            title: 'Hit The Lights',
+                            album: 'Kill \'Em All',
+                            artist: 'Metallica',
+                            windowsPath: 'F:\\Music\\Metallica\\Kill Em All\\01.mp3',
+                            albumPath: 'F:\\Music\\Metallica\\Kill Em All',
+                            number: 1,
+                        ),
+                    ],
+                ]],
+            ], $user->id);
+
+            $artist->refresh();
+            $this->assertSame('music/artists/1/images/current.jpg', $artist->image);
+        } finally {
+            @unlink($cover);
+        }
+    }
+
     private function makeSession(User $user, string $sourcePath = 'F:\\Music\\Metallica'): MusicUpload
     {
         return MusicUpload::create([

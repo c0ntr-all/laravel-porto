@@ -107,7 +107,7 @@ class Image extends ActivityLoggableModel
 
     public function getPreviewThumbPathAttribute(): string
     {
-        return $this->publicStorageUrl($this->relativePath('preview_thumb'));
+        return '';
     }
 
     public function getBasePathAttribute(): string

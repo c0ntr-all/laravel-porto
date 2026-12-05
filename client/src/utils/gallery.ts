@@ -195,12 +195,10 @@ export function getMediaOriginalUrl(item: { original?: string; original_path?: s
 
 export function getAttachmentThumbSrc(attachment: {
   list_thumb_path?: string | null
-  preview_thumb_path?: string | null
   original_path?: string | null
 }): string {
   const candidates = [
     attachment.list_thumb_path,
-    attachment.preview_thumb_path,
     attachment.original_path
   ]
 

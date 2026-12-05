@@ -11,6 +11,7 @@ use App\Containers\GameSection\Import\Models\GameImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ImportGameFromSteamTest extends TestCase
@@ -28,6 +29,7 @@ class ImportGameFromSteamTest extends TestCase
         config()->set('steam_store.locale', 'english');
         config()->set('steam_store.retries', 1);
         config()->set('steam_store.retry_sleep_ms', 0);
+        Storage::fake('public');
     }
 
     public function test_guest_cannot_import_game(): void
@@ -41,6 +43,7 @@ class ImportGameFromSteamTest extends TestCase
             'https://store.steampowered.com/app/892970*' => Http::sequence()
                 ->push($this->storeHtml('Valheim', 'Feb 2, 2021'), 200)
                 ->push($this->storeHtml('Valheim Updated', 'Feb 2, 2021'), 200),
+            'https://shared.akamai.steamstatic.com/*' => Http::response('jpeg-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $created = $this->actingAs($this->user, 'api')
@@ -67,11 +70,11 @@ class ImportGameFromSteamTest extends TestCase
         $this->assertIsArray($included);
         $this->assertSame('Valheim', $included['attributes']['name']);
 
-        $this->assertDatabaseHas('games', [
-            'steam_id' => 892970,
-            'name' => 'Valheim',
-            'img' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/892970/header.jpg',
-        ]);
+        $game = Game::query()->where('steam_id', 892970)->firstOrFail();
+        $this->assertSame('Valheim', $game->name);
+        $this->assertSame('games/'.$game->id.'/header.jpg', $game->img);
+        Storage::disk('public')->assertExists($game->img);
+        $this->assertStringContainsString('/storage/'.$game->img, (string) $included['attributes']['img']);
         $this->assertDatabaseHas('game_imports', [
             'user_id' => $this->user->id,
             'steam_id' => 892970,
@@ -130,6 +133,7 @@ class ImportGameFromSteamTest extends TestCase
     {
         Http::fake([
             'https://store.steampowered.com/app/892970*' => Http::response($this->storeHtml('Valheim', 'Feb 2, 2021'), 200),
+            'https://shared.akamai.steamstatic.com/*' => Http::response('jpeg-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $created = $this->actingAs($this->user, 'api')
@@ -168,6 +172,7 @@ class ImportGameFromSteamTest extends TestCase
     {
         Http::fake([
             'https://store.steampowered.com/app/892970*' => Http::response($this->storeHtml('Valheim', 'Feb 2, 2021'), 200),
+            'https://shared.akamai.steamstatic.com/*' => Http::response('jpeg-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $this->actingAs($this->user, 'api')
@@ -175,6 +180,25 @@ class ImportGameFromSteamTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.type', 'game_imports')
             ->assertJsonPath('data.attributes.was_created', true);
+    }
+
+    public function test_import_keeps_remote_img_when_cover_download_fails(): void
+    {
+        Http::fake([
+            'https://store.steampowered.com/app/892970*' => Http::response($this->storeHtml('Valheim', 'Feb 2, 2021'), 200),
+            'https://shared.akamai.steamstatic.com/*' => Http::response('nope', 500),
+        ]);
+
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/games/imports', ['steam_id' => 892970])
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.was_created', true);
+
+        $this->assertDatabaseHas('games', [
+            'steam_id' => 892970,
+            'name' => 'Valheim',
+            'img' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/892970/header.jpg',
+        ]);
     }
 
     private function storeHtml(string $name, string $date): string

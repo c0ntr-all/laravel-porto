@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Containers\GameSection\Import\UI\Actions;
 
 use App\Containers\GameSection\Game\Data\Repositories\GameRepository;
+use App\Containers\GameSection\Game\Models\Game;
+use App\Containers\GameSection\Game\Tasks\PersistGameImageTask;
 use App\Containers\GameSection\Import\Data\DTO\GameImportCreateData;
 use App\Containers\GameSection\Import\Data\DTO\ParsedSteamGameDto;
 use App\Containers\GameSection\Import\Data\DTO\SteamStorePageDto;
@@ -26,6 +28,7 @@ use App\Ship\Enums\ContainerAliasEnum;
 use App\Ship\Parents\Actions\BaseAction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ImportGameFromSteamAction extends BaseAction
@@ -35,6 +38,7 @@ class ImportGameFromSteamAction extends BaseAction
         private readonly FetchSteamStorePageTask $fetchSteamStorePageTask,
         private readonly ParseSteamStorePageTask $parseSteamStorePageTask,
         private readonly UpsertImportedGameTask $upsertImportedGameTask,
+        private readonly PersistGameImageTask $persistGameImageTask,
         private readonly FinalizeGameImportLogTask $finalizeGameImportLogTask,
         private readonly GameRepository $gameRepository,
     ) {}
@@ -58,22 +62,22 @@ class ImportGameFromSteamAction extends BaseAction
                 $existing = $this->gameRepository->findBySteamId($parsed->steam_id, forUpdate: true);
                 $before = $existing !== null ? GameStateSnapshot::fromGame($existing) : null;
                 $game = $this->upsertImportedGameTask->run($parsed);
-                $after = GameStateSnapshot::fromGame($game);
 
                 return [
                     'game' => $game,
                     'was_created' => $game->wasRecentlyCreated,
                     'before' => $before,
-                    'after' => $after,
-                    'changes' => GameStateSnapshot::diff($before, $after),
                 ];
             });
+
+            $game = $this->persistImportedGameImage($result['game']);
+            $after = GameStateSnapshot::fromGame($game);
 
             return $this->finalizeGameImportLogTask->run(
                 import: $import,
                 status: GameImportStatusEnum::Completed,
                 startedAtNs: $startedAtNs,
-                gameId: (int) $result['game']->id,
+                gameId: (int) $game->id,
                 wasCreated: $result['was_created'],
                 httpStatus: $page->http_status,
                 parsedPayload: $parsed->toArray(),
@@ -83,8 +87,8 @@ class ImportGameFromSteamAction extends BaseAction
                     null,
                     201,
                     $result['before'],
-                    $result['after'],
-                    $result['changes'],
+                    $after,
+                    GameStateSnapshot::diff($result['before'], $after),
                     $result['was_created'],
                 ),
             )->load('game');
@@ -121,6 +125,22 @@ class ImportGameFromSteamAction extends BaseAction
             ->withResourceName(ContainerAliasEnum::GAME_IMPORT->value)
             ->addMeta(['message' => $message])
             ->respond($status, [], JSON_PRETTY_PRINT);
+    }
+
+    private function persistImportedGameImage(Game $game): Game
+    {
+        try {
+            return $this->persistGameImageTask->run($game);
+        } catch (Throwable $exception) {
+            Log::warning('game.image.import_failed', [
+                'game_id' => $game->id,
+                'steam_id' => $game->steam_id,
+                'img' => $game->img,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return $game->refresh();
+        }
     }
 
     private function fail(

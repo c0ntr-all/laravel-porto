@@ -152,9 +152,7 @@ const imageSrc = computed(() => {
   }
 
   if (props.media) {
-    return resolveMediaUrl(
-      props.media.list_thumb_path || props.media.preview_thumb_path || props.media.original
-    )
+    return resolveMediaUrl(props.media.list_thumb_path || props.media.original)
   }
 
   if (!props.attachment || isPostDocumentAttachment(props.attachment)) {
@@ -165,7 +163,7 @@ const imageSrc = computed(() => {
     return resolveMediaUrl(props.attachment.list_thumb_path)
   }
 
-  return resolveMediaUrl(props.attachment.list_thumb_path || props.attachment.preview_thumb_path)
+  return resolveMediaUrl(props.attachment.list_thumb_path || props.attachment.original_path)
 })
 
 const showVideoBadge = computed(() => {

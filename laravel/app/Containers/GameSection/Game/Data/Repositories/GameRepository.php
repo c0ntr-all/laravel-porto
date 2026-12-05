@@ -7,6 +7,7 @@ namespace App\Containers\GameSection\Game\Data\Repositories;
 use App\Containers\GameSection\Game\Data\DTO\GameCreateData;
 use App\Containers\GameSection\Game\Data\DTO\GameUpdateData;
 use App\Containers\GameSection\Game\Models\Game;
+use App\Containers\GameSection\Game\Support\GameImagePath;
 use App\Ship\Parents\QueryBuilder\QueryBuilder;
 use Illuminate\Database\Eloquent\Collection;
 use Spatie\LaravelData\Optional;
@@ -33,7 +34,7 @@ class GameRepository
         return Game::query()->create([
             'name' => $dto->name,
             'description' => $dto->description,
-            'img' => $dto->img,
+            'img' => GameImagePath::storedPath($dto->img),
             'air_date' => $dto->air_date,
             'developer' => $dto->developer,
             'publisher' => $dto->publisher,
@@ -50,7 +51,9 @@ class GameRepository
                 continue;
             }
 
-            $attributes[$key] = $value;
+            $attributes[$key] = $key === 'img'
+                ? GameImagePath::storedPath(is_string($value) ? $value : null)
+                : $value;
         }
 
         if ($attributes !== []) {

@@ -101,6 +101,7 @@ class ComputerLibraryTest extends TestCase
         $this->assertSame('ready', $image->thumb_status);
         $this->assertTrue($disk->exists($image->relativePath('list_thumb')));
         $this->assertFalse($disk->exists($image->relativePath('preview_thumb')));
+        $this->assertSame('', $image->preview_thumb_path);
 
         $second = $this->actingAs($this->user, 'api')
             ->postJson("/api/v1/gallery/albums/{$other->id}/images/upload-windows", [

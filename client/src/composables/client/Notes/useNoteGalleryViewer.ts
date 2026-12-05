@@ -3,6 +3,7 @@ import { Notify } from 'quasar'
 import { galleryApi } from 'src/api/requests/galleryApi'
 import { normalizeGalleryMedia } from 'src/api/mappers/gallery.mapper'
 import { mapResponse } from 'src/utils/jsonApiMapper'
+import { primeGalleryPhoto } from 'src/composables/client/Gallery/useGalleryViewerPreload'
 import { noteGalleryImageKeys } from 'src/utils/Notes/noteGalleryImage'
 import { IGalleryMediaItem } from 'src/types/gallery'
 
@@ -42,6 +43,7 @@ export function useNoteGalleryViewer () {
         return
       }
 
+      await primeGalleryPhoto(current)
       slides.value = next
       currentSlideId.value = current.id
       open.value = true

@@ -474,10 +474,10 @@ function onGalleryImages (items: IGalleryMediaItem[]): void {
 }
 
 function insertGalleryImage (
-  image: { id?: string, original?: string, original_path?: string, preview_thumb_path?: string },
+  image: { id?: string, original?: string, original_path?: string, list_thumb_path?: string },
   alt: string
 ): void {
-  const src = resolveAuthedMediaUrl(image.original || image.original_path || image.preview_thumb_path)
+  const src = resolveAuthedMediaUrl(image.original || image.original_path || image.list_thumb_path)
   if (!src) return
 
   const galleryId = image.id ? ` data-gallery-id="${escapeAttr(image.id)}"` : ''

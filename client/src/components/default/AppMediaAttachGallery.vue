@@ -420,7 +420,7 @@ function toggle(item: IGalleryMediaItem) {
 }
 
 function thumb(item: IGalleryMediaItem): string {
-  return resolveMediaUrl(item.list_thumb_path || item.preview_thumb_path || item.original)
+  return resolveMediaUrl(item.list_thumb_path || item.original)
 }
 
 function cover(album: IGalleryAlbum): string {

@@ -56,6 +56,11 @@
                     </div>
                   </template>
                 </q-img>
+                <q-spinner
+                  v-else-if="isCurrentSlide(slide)"
+                  color="white"
+                  size="42px"
+                />
 
                 <template v-if="isCurrentSlide(slide) && !isGalleryVideo(slide)">
                   <button

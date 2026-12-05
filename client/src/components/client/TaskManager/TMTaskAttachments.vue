@@ -107,7 +107,7 @@
         />
         <q-img
           v-else-if="previewAttachment"
-          :src="resolveMediaUrl(previewAttachment.preview_thumb_path || previewAttachment.original_path)"
+          :src="getMediaOriginalUrl(previewAttachment) || resolveMediaUrl(previewAttachment.list_thumb_path)"
           fit="contain"
         />
       </q-card>
@@ -121,7 +121,7 @@ import { Dialog, useQuasar } from 'quasar'
 import { useTaskStore } from 'src/stores/modules/taskStore'
 import { IPostAttachment, IPostDocumentAttachment, IPostGalleryAttachment } from 'src/types'
 import { getPostAttachmentDeleteId, splitPostAttachments } from 'src/utils/attachment'
-import { isGalleryVideo, resolveMediaUrl } from 'src/utils/gallery'
+import { getMediaOriginalUrl, isGalleryVideo, resolveMediaUrl } from 'src/utils/gallery'
 import { splitTaskFiles } from 'src/utils/TaskManager/attachment'
 import { TASK_FILE_ACCEPT } from 'src/constants/TaskManager/attachment'
 import TMTaskAttachmentItem from 'src/components/client/TaskManager/TMTaskAttachmentItem.vue'

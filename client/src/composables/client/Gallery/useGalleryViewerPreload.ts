@@ -1,6 +1,50 @@
-import { nextTick, onUnmounted, reactive, ref, watch, type Ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, reactive, ref, watch, type Ref } from 'vue'
 import { IImageSource } from 'src/types/carousel'
 import { getMediaOriginalUrl, isGalleryVideo, resolveMediaUrl } from 'src/utils/gallery'
+
+const primedPhotos = new Map<string, string>()
+const priming = new Map<string, Promise<void>>()
+
+export async function primeGalleryPhoto (slide: {
+  id: string | number
+  original?: string
+  original_path?: string
+  file_missing?: boolean
+}): Promise<void> {
+  const id = String(slide.id)
+  if (!id || slide.file_missing || primedPhotos.has(id)) return
+
+  const pending = priming.get(id)
+  if (pending) {
+    await pending
+    return
+  }
+
+  const job = loadPrimedPhoto(id, slide).finally(() => {
+    priming.delete(id)
+  })
+  priming.set(id, job)
+  await job
+}
+
+async function loadPrimedPhoto (
+  id: string,
+  slide: { original?: string, original_path?: string }
+): Promise<void> {
+  const url = getMediaOriginalUrl(slide)
+  if (!url) return
+
+  const response = await fetch(url)
+  if (!response.ok) return
+
+  const objectUrl = URL.createObjectURL(await response.blob())
+  if (primedPhotos.has(id)) {
+    URL.revokeObjectURL(objectUrl)
+    return
+  }
+
+  primedPhotos.set(id, objectUrl)
+}
 
 const PRELOAD_AHEAD = 8
 const PRELOAD_BEHIND = 2
@@ -24,12 +68,8 @@ function isAbortError (error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
 
-function thumbSrc (slide: IImageSource, video: boolean): string {
-  const path = video
-    ? (slide.list_thumb_path || slide.preview_thumb_path)
-    : (slide.preview_thumb_path || slide.list_thumb_path)
-
-  return resolveMediaUrl(path)
+function thumbSrc (slide: IImageSource): string {
+  return resolveMediaUrl(slide.list_thumb_path)
 }
 
 export function useGalleryViewerPreload<T extends IImageSource> (
@@ -48,6 +88,19 @@ export function useGalleryViewerPreload<T extends IImageSource> (
   const failedIds = new Set<string>()
   const inflight = new Map<string, AbortController>()
   let generation = 0
+
+  function adoptPrimed (): void {
+    for (const [id, url] of primedPhotos) {
+      if (photoSrcById.has(id)) {
+        if (photoSrcById.get(id) !== url) URL.revokeObjectURL(url)
+      } else {
+        photoSrcById.set(id, url)
+        blobIds.add(id)
+      }
+
+      primedPhotos.delete(id)
+    }
+  }
 
   function inWindow (index: number): boolean {
     const [start, end] = windowBounds(currentIndex.value, direction.value, slides.value.length)
@@ -273,13 +326,15 @@ export function useGalleryViewerPreload<T extends IImageSource> (
       return ''
     }
 
-    const video = isGalleryVideo(slide)
-
-    if (video) {
-      return thumbSrc(slide, true)
+    if (isGalleryVideo(slide)) {
+      return thumbSrc(slide)
     }
 
-    return photoSrcById.get(String(slide.id)) || thumbSrc(slide, false)
+    const id = String(slide.id)
+    const ready = photoSrcById.get(id) || primedPhotos.get(id) || ''
+    if (ready || index === currentIndex.value) return ready
+
+    return thumbSrc(slide)
   }
 
   function originalSrc (slide: T): string {
@@ -310,8 +365,11 @@ export function useGalleryViewerPreload<T extends IImageSource> (
       return
     }
 
+    adoptPrimed()
     void schedulePreload()
   })
+
+  onMounted(adoptPrimed)
 
   onUnmounted(() => {
     resetPreload()

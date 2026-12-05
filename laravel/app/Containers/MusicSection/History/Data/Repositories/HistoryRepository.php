@@ -5,14 +5,25 @@ namespace App\Containers\MusicSection\History\Data\Repositories;
 use App\Containers\MusicSection\History\Data\DTO\CreateHistoryDto;
 use App\Containers\MusicSection\History\Data\DTO\UpdateHistoryDto;
 use App\Containers\MusicSection\History\Models\History;
+use App\Containers\MusicSection\History\Support\HistoryTimezone;
 use App\Ship\Parents\QueryBuilder\QueryBuilder;
-use Illuminate\Pagination\CursorPaginator;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Spatie\QueryBuilder\AllowedFilter;
 
 class HistoryRepository
 {
-    public function getWithCursor(int $userId): CursorPaginator
+    public const PER_PAGE = 50;
+
+    public function __construct(
+        private readonly HistoryTimezone $historyTimezone,
+    ) {
+    }
+
+    public function paginateForUser(int $userId, int $perPage, int $page): LengthAwarePaginator
     {
+        $perPage = max(1, min($perPage, 100));
+        $page = max(1, $page);
+
         return QueryBuilder::for(History::class)
                            ->where('user_id', $userId)
                            ->allowedFilters([
@@ -32,7 +43,40 @@ class HistoryRepository
                            ])])
                            ->orderByDesc('created_at')
                            ->orderByDesc('id')
-                           ->cursorPaginate(50);
+                           ->paginate($perPage, ['*'], 'page', $page);
+    }
+
+    public function countForUser(int $userId): int
+    {
+        return History::query()->where('user_id', $userId)->count();
+    }
+
+    public function firstPlayedAt(int $userId): ?string
+    {
+        $value = History::query()->where('user_id', $userId)->min('created_at');
+
+        return $value !== null ? (string) $value : null;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function countByYear(int $userId): array
+    {
+        $year = $this->historyTimezone->yearExpression('created_at');
+        $rows = History::query()
+            ->where('user_id', $userId)
+            ->selectRaw($year.' as bucket, COUNT(*) as total')
+            ->groupByRaw($year)
+            ->orderBy('bucket')
+            ->get();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row->bucket] = (int) $row->total;
+        }
+
+        return $counts;
     }
 
     public function create(CreateHistoryDto $dto): History

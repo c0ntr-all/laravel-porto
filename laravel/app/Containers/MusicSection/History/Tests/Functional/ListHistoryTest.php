@@ -8,6 +8,7 @@ use App\Containers\MusicSection\Artist\Models\Artist;
 use App\Containers\MusicSection\History\Models\History;
 use App\Containers\MusicSection\Track\Models\Track;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class ListHistoryTest extends TestCase
@@ -61,6 +62,72 @@ class ListHistoryTest extends TestCase
                 'type' => 'tracks',
                 'id' => (string) $track->id,
             ]);
+    }
+
+    public function test_history_is_split_into_pages(): void
+    {
+        $user = User::factory()->create();
+        $track = $this->makeTrack($user, 'Battery');
+
+        for ($index = 0; $index < 51; $index++) {
+            $history = History::query()->create([
+                'user_id' => $user->id,
+                'track_id' => $track->id,
+            ]);
+            $history->created_at = Carbon::parse('2026-12-05 12:00:00')->subMinutes($index);
+            $history->save();
+        }
+
+        $page = $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history?page=2');
+
+        $page->assertOk()
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.per_page', 50)
+            ->assertJsonPath('meta.total', 51)
+            ->assertJsonCount(1, 'data');
+    }
+
+    public function test_history_stats_use_utc_plus_three_years_and_a_daily_average(): void
+    {
+        Carbon::setTestNow('2026-12-05 12:00:00');
+
+        $user = User::factory()->create();
+        $track = $this->makeTrack($user, 'One');
+
+        $this->playAt($user, $track, '2024-06-01 10:00:00');
+        $this->playAt($user, $track, '2025-12-31 22:30:00');
+        $this->playAt($user, $track, '2026-12-05 10:00:00');
+
+        $firstDay = Carbon::parse('2024-06-01 10:00:00', 'UTC')->addHours(3)->startOfDay();
+        $today = Carbon::parse('2026-12-05 12:00:00', 'UTC')->addHours(3)->startOfDay();
+        $days = (int) $firstDay->diffInDays($today, true) + 1;
+
+        $response = $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/stats');
+
+        $response->assertOk()
+            ->assertJsonPath('data.attributes.total', 3)
+            ->assertJsonPath('data.attributes.days', $days)
+            ->assertJsonPath('data.attributes.unit', 'year')
+            ->assertJsonPath('data.attributes.points.0', ['label' => '2024', 'value' => 1])
+            ->assertJsonPath('data.attributes.points.1', ['label' => '2025', 'value' => 0])
+            ->assertJsonPath('data.attributes.points.2', ['label' => '2026', 'value' => 2]);
+
+        $this->assertEqualsWithDelta(round(3 / $days, 2), $response->json('data.attributes.per_day'), 0.001);
+
+        Carbon::setTestNow();
+    }
+
+    private function playAt(User $user, Track $track, string $createdAt): void
+    {
+        $history = History::query()->create([
+            'user_id' => $user->id,
+            'track_id' => $track->id,
+        ]);
+        $history->created_at = Carbon::parse($createdAt, 'UTC');
+        $history->save();
     }
 
     private function makeTrack(User $user, string $name): Track

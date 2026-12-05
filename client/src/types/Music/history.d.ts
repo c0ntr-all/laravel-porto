@@ -10,5 +10,21 @@ export interface IHistoryItem {
 }
 
 export interface IHistoryListQuery {
-  cursor?: string | null
+  page?: number
+  perPage?: number
+}
+
+export interface IHistoryPage {
+  currentPage: number
+  lastPage: number
+  perPage: number
+  total: number
+}
+
+export interface IHistoryStats {
+  total: number
+  perDay: number
+  days: number
+  unit: string
+  points: Array<{ label: string, value: number }>
 }

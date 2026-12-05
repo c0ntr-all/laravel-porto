@@ -1,73 +1,101 @@
 <template>
-  <MusicTracksListSkeleton v-if="historyStore.isLoading" />
+  <div class="history-page">
+    <div class="history-summary">
+      <article class="history-summary__card">
+        <div class="history-summary__label">Total scrobbles</div>
+        <div class="history-summary__value">{{ totalLabel }}</div>
+      </article>
+      <article class="history-summary__card">
+        <div class="history-summary__label">Scrobbles per day</div>
+        <div class="history-summary__value">{{ perDayLabel }}</div>
+      </article>
+    </div>
 
-  <q-card v-else class="q-mb-md" flat>
-    <q-card-section v-if="historyGroups.length" class="q-pa-lg">
-      <div class="history-list">
-        <section
-          v-for="group in historyGroups"
-          :key="group.day || 'unknown'"
-          class="history-day"
-        >
-          <header class="history-day__header">
-            <h3 class="history-day__title">{{ group.label }}</h3>
-            <span class="history-day__count">
-              {{ group.items.length }}
-              {{ group.items.length === 1 ? 'play' : 'plays' }}
-            </span>
-          </header>
+    <div class="history-page__body">
+      <div class="history-page__main">
+        <MusicTracksListSkeleton v-if="historyStore.isLoading" />
 
-          <div class="history-day__items q-gutter-xs">
-            <div
-              v-for="item in group.items"
-              :key="item.id"
-              class="history-row"
-            >
-              <time class="history-row__time" :datetime="item.created_at || undefined">
-                {{ formatHistoryTime(item.created_at) || '—' }}
-              </time>
-              <div class="history-row__track">
-                <MusicTrackCard
-                  v-if="item.track"
-                  :track="item.track"
-                  :actions="trackActions"
-                  @play="playTrack(item.track)"
-                />
-              </div>
+        <q-card v-else class="q-mb-md" flat>
+          <q-card-section v-if="historyGroups.length" class="q-pa-lg">
+            <div class="history-list">
+              <section
+                v-for="group in historyGroups"
+                :key="group.day || 'unknown'"
+                class="history-day"
+              >
+                <header class="history-day__header">
+                  <h3 class="history-day__title">{{ group.label }}</h3>
+                  <span class="history-day__count">
+                    {{ group.items.length }}
+                    {{ group.items.length === 1 ? 'play' : 'plays' }}
+                  </span>
+                </header>
+
+                <div class="history-day__items q-gutter-xs">
+                  <div
+                    v-for="item in group.items"
+                    :key="item.id"
+                    class="history-row"
+                  >
+                    <time class="history-row__time" :datetime="item.created_at || undefined">
+                      {{ formatHistoryTime(item.created_at) || '—' }}
+                    </time>
+                    <div class="history-row__track">
+                      <MusicTrackCard
+                        v-if="item.track"
+                        :track="item.track"
+                        :actions="trackActions"
+                        @play="playTrack(item.track)"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
             </div>
-          </div>
-        </section>
+
+            <div
+              v-if="historyStore.page.lastPage > 1"
+              class="history-pager"
+            >
+              <q-pagination
+                :model-value="historyStore.page.currentPage"
+                :max="historyStore.page.lastPage"
+                :max-pages="7"
+                :disable="historyStore.isPageLoading"
+                direction-links
+                boundary-links
+                color="primary"
+                @update:model-value="onPageChange"
+              />
+            </div>
+          </q-card-section>
+
+          <AppNoResultsPlug
+            v-else
+            title="No listening history yet"
+            body="Played tracks will show up here"
+          />
+        </q-card>
       </div>
 
-      <div
-        v-if="historyStore.hasMore"
-        ref="sentinel"
-        class="history-list-sentinel"
-      />
-      <div
-        v-if="historyStore.isLoadingMore"
-        class="flex justify-center q-my-md"
-      >
-        <q-spinner color="primary" size="2em" />
-      </div>
-    </q-card-section>
-
-    <AppNoResultsPlug
-      v-else
-      title="No listening history yet"
-      body="Played tracks will show up here"
-    />
-  </q-card>
+      <aside class="history-page__aside">
+        <HorizontalBarChart
+          title="Plays by year"
+          :points="historyStore.stats.points"
+        />
+      </aside>
+    </div>
+  </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, onMounted } from 'vue'
 import { useMusicHistoryStore } from 'src/stores/modules/musicHistoryStore'
 import { useMusicPlayer } from 'src/stores/modules/musicPlayer'
-import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import MusicTrackCard from 'src/components/client/Music/MusicTrackCard.vue'
 import MusicTracksListSkeleton from 'src/components/client/Music/MusicTracksListSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
+import HorizontalBarChart from 'src/components/charts/HorizontalBarChart.vue'
 import { formatHistoryTime, groupHistoryByDay } from 'src/utils/musicHistory'
 import { ITrack } from 'src/types'
 
@@ -81,23 +109,80 @@ const historyItems = computed(() => (
 
 const historyGroups = computed(() => groupHistoryByDay(historyItems.value))
 
+const totalLabel = computed(() => (
+  new Intl.NumberFormat('ru-RU').format(historyStore.stats.total)
+))
+
+const perDayLabel = computed(() => {
+  const value = historyStore.stats.perDay
+  if (!Number.isFinite(value)) {
+    return '0'
+  }
+
+  return new Intl.NumberFormat('ru-RU', {
+    maximumFractionDigits: 2
+  }).format(value)
+})
+
 const playTrack = (track: ITrack) => {
   musicPlayer.toggleTrack(track, historyItems.value.map(item => item.track))
 }
 
-const { sentinel } = useScrollSentinel(
-  () => { void historyStore.getHistory({ append: true }) },
-  () => historyStore.hasMore && !historyStore.isLoading && !historyStore.isLoadingMore
-)
+const onPageChange = (page: number): void => {
+  void historyStore.getHistory(page)
+}
 
 onMounted(() => {
-  void historyStore.getHistory()
+  void historyStore.getHistory(1)
+  void historyStore.getStats()
 })
 </script>
 
 <style lang="scss" scoped>
+.history-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  &__card {
+    min-width: 180px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  &__label {
+    color: #757575;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  &__value {
+    margin-top: 4px;
+    font-size: 1.8rem;
+    line-height: 1.1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.history-page__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
 .history-list {
   max-width: 760px;
+}
+
+.history-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
 }
 
 .history-day {
@@ -151,9 +236,10 @@ onMounted(() => {
   }
 }
 
-.history-list-sentinel {
-  width: 100%;
-  height: 1px;
+@media (max-width: 1023px) {
+  .history-page__body {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 599px) {

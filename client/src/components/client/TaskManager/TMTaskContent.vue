@@ -4,7 +4,6 @@
   <q-popup-edit
     ref="contentEditorRef"
     v-model="content"
-    auto-save
     v-slot="scope"
   >
     <q-editor

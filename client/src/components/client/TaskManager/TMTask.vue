@@ -116,6 +116,15 @@
               unelevated
               @click="taskAttachmentsRef?.openFilePicker()"
             />
+            <q-separator class="q-my-xs" />
+            <q-btn
+              icon="delete"
+              label="Удалить"
+              color="negative"
+              dense
+              unelevated
+              @click="confirmDeleteTask"
+            />
           </q-card-section>
         </div>
       </div>
@@ -125,6 +134,7 @@
 
 <script lang="ts" setup>
 import { computed, provide, ref, watch } from 'vue'
+import { Dialog } from 'quasar'
 import { useTaskStore } from 'src/stores/modules/taskStore'
 import TMChecklist from 'src/components/client/TaskManager/TMChecklist.vue'
 import TMTaskProgress from 'src/components/client/TaskManager/TMTaskProgress.vue'
@@ -209,27 +219,65 @@ async function loadTask() {
 }
 
 async function handleUpdateTitle(newTitle: string) {
-  if (!task.value) return
+  const current = task.value
+  if (!current) return
 
-  await taskStore.updateTask(task.value.id, {
+  const saved = await taskStore.updateTask(current.id, {
     title: newTitle
-  }).then(() => {
-    taskTitleRef.value?.onSaveSuccess()
-  }).catch(() => {
-    taskTitleRef.value?.onSaveError()
   })
+
+  if (props.taskId !== current.id) return
+
+  if (saved) {
+    taskTitleRef.value?.onSaveSuccess()
+  } else {
+    title.value = task.value?.title || ''
+    taskTitleRef.value?.onSaveError()
+  }
 }
 
 async function handleUpdateContent(newContent: string) {
-  if (!task.value) return
+  const current = task.value
+  if (!current) return
 
-  await taskStore.updateTask(task.value.id, {
+  const saved = await taskStore.updateTask(current.id, {
     content: newContent
-  }).then(() => {
-    taskContentRef.value?.onSaveSuccess()
-  }).catch(() => {
-    taskContentRef.value?.onSaveError()
   })
+
+  if (props.taskId !== current.id) return
+
+  if (saved) {
+    taskContentRef.value?.onSaveSuccess()
+  } else {
+    content.value = task.value?.content || ''
+    taskContentRef.value?.onSaveError()
+  }
+}
+
+function confirmDeleteTask() {
+  const current = task.value
+  if (!current) return
+
+  const taskId = current.id
+  const taskTitle = current.title
+
+  Dialog.create({
+    title: 'Удалить задачу?',
+    message: `Задача «${taskTitle}» будет удалена.`,
+    cancel: { label: 'Отмена', flat: true },
+    ok: { label: 'Удалить', color: 'negative' },
+    persistent: true
+  }).onOk(() => {
+    void deleteCurrentTask(taskId)
+  })
+}
+
+async function deleteCurrentTask(taskId: string) {
+  await taskStore.deleteTask(taskId)
+
+  if (!taskStore.tasks.byId[taskId]) {
+    emit('closed')
+  }
 }
 
 // Only one form should be opened

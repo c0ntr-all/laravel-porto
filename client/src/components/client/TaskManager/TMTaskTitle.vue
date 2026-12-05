@@ -4,7 +4,6 @@
     <q-popup-edit
       ref="titleEditorRef"
       v-model="title"
-      auto-save
       v-slot="scope"
     >
       <q-input

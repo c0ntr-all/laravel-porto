@@ -4,7 +4,7 @@ namespace App\Containers\MusicSection\History\Tasks;
 
 use App\Containers\MusicSection\History\Data\Repositories\HistoryRepository;
 use App\Ship\Parents\Tasks\Task as ParentTask;
-use Illuminate\Pagination\CursorPaginator;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class ListHistoryTask extends ParentTask
 {
@@ -14,8 +14,8 @@ class ListHistoryTask extends ParentTask
     {
     }
 
-    public function run(int $userId): CursorPaginator
+    public function run(int $userId, int $page, int $perPage): LengthAwarePaginator
     {
-        return $this->historyRepository->getWithCursor($userId);
+        return $this->historyRepository->paginateForUser($userId, $perPage, $page);
     }
 }

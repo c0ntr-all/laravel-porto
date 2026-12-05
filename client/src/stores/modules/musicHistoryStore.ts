@@ -1,58 +1,52 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { historyApi } from 'src/api/requests/historyApi'
-import { mapHistoryResponse } from 'src/api/mappers/Music/history.mapper'
-import {
-  extractCursorFromResponse,
-  handleApiError,
-  hasMoreFromResponse
-} from 'src/utils/jsonapi'
-import { IHistoryItem } from 'src/types'
+import { mapHistoryPage, mapHistoryResponse, mapHistoryStats } from 'src/api/mappers/Music/history.mapper'
+import { handleApiError } from 'src/utils/jsonapi'
+import { IHistoryItem, IHistoryPage, IHistoryStats } from 'src/types'
+
+const emptyPage = (): IHistoryPage => ({
+  currentPage: 1,
+  lastPage: 1,
+  perPage: 50,
+  total: 0
+})
+
+const emptyStats = (): IHistoryStats => ({
+  total: 0,
+  perDay: 0,
+  days: 0,
+  unit: 'year',
+  points: []
+})
 
 export const useMusicHistoryStore = defineStore('musicHistory', () => {
   const items = ref<IHistoryItem[]>([])
-  const cursor = ref<string | null>(null)
-  const hasMore = ref(false)
+  const page = ref<IHistoryPage>(emptyPage())
+  const stats = ref<IHistoryStats>(emptyStats())
   const isLoading = ref(false)
-  const isLoadingMore = ref(false)
+  const isPageLoading = ref(false)
+  const isStatsLoading = ref(false)
 
   let requestId = 0
 
-  async function getHistory(options?: { append?: boolean }): Promise<void> {
-    const append = Boolean(options?.append)
-
-    if (append) {
-      if (!cursor.value || isLoadingMore.value || isLoading.value) {
-        return
-      }
-      isLoadingMore.value = true
-    } else {
-      requestId += 1
-      isLoading.value = true
-      isLoadingMore.value = false
-      items.value = []
-      cursor.value = null
-      hasMore.value = false
-    }
-
+  async function getHistory(nextPage = 1): Promise<void> {
+    requestId += 1
     const currentRequestId = requestId
+    const pageNumber = Math.max(1, nextPage)
+    isLoading.value = items.value.length === 0
+    isPageLoading.value = true
 
     try {
-      const response = await historyApi.listHistory({
-        cursor: append ? cursor.value : null
-      })
+      const response = await historyApi.listHistory({ page: pageNumber })
 
       if (currentRequestId !== requestId) {
         return
       }
 
       const mapped = mapHistoryResponse(response)
-      const seen = new Set(items.value.map(item => item.id))
-      items.value = append
-        ? [...items.value, ...mapped.filter(item => !seen.has(item.id))]
-        : mapped
-      cursor.value = extractCursorFromResponse(response)
-      hasMore.value = hasMoreFromResponse(response)
+      items.value = mapped
+      page.value = mapHistoryPage(response, mapped.length)
     } catch (error) {
       if (currentRequestId !== requestId) {
         return
@@ -61,17 +55,32 @@ export const useMusicHistoryStore = defineStore('musicHistory', () => {
     } finally {
       if (currentRequestId === requestId) {
         isLoading.value = false
-        isLoadingMore.value = false
+        isPageLoading.value = false
       }
+    }
+  }
+
+  async function getStats(): Promise<void> {
+    isStatsLoading.value = true
+
+    try {
+      const response = await historyApi.getHistoryStats()
+      stats.value = mapHistoryStats(response)
+    } catch (error) {
+      handleApiError(error)
+    } finally {
+      isStatsLoading.value = false
     }
   }
 
   return {
     items,
-    cursor,
-    hasMore,
+    page,
+    stats,
     isLoading,
-    isLoadingMore,
-    getHistory
+    isPageLoading,
+    isStatsLoading,
+    getHistory,
+    getStats
   }
 })

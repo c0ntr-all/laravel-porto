@@ -21,10 +21,21 @@ export interface IHistoryPage {
   total: number
 }
 
+export interface IHistoryChartPoint {
+  label: string
+  value: number
+}
+
 export interface IHistoryStats {
   total: number
   perDay: number
   days: number
   unit: string
-  points: Array<{ label: string, value: number }>
+  points: IHistoryChartPoint[]
+  artistsTotal: number
+  artistPoints: IHistoryChartPoint[]
+  albumsTotal: number
+  albumPoints: IHistoryChartPoint[]
+  tracksTotal: number
+  trackPoints: IHistoryChartPoint[]
 }

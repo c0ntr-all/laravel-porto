@@ -22,15 +22,36 @@ class SummarizeHistoryTask extends ParentTask
         $firstPlayedAt = $this->historyRepository->firstPlayedAt($userId);
 
         if ($total === 0 || $firstPlayedAt === null) {
-            return new HistoryStats(0, 0.0, 0, 'year', []);
+            return new HistoryStats(0, 0.0, 0, 'year', [], 0, [], 0, [], 0, []);
         }
 
         $firstDay = $this->historyTimezone->shift(Carbon::parse($firstPlayedAt, 'UTC'))->startOfDay();
         $today = $this->historyTimezone->now()->startOfDay();
         $days = max(1, (int) $firstDay->diffInDays($today, true) + 1);
-        $counts = $this->historyRepository->countByYear($userId);
-        $startYear = min(array_keys($counts));
+        $startYear = (int) $firstDay->year;
         $endYear = (int) $today->year;
+
+        return new HistoryStats(
+            $total,
+            round($total / $days, 2),
+            $days,
+            'year',
+            $this->points($this->historyRepository->countByYear($userId), $startYear, $endYear),
+            $this->historyRepository->countDistinctArtists($userId),
+            $this->points($this->historyRepository->countDistinctArtistsByYear($userId), $startYear, $endYear),
+            $this->historyRepository->countDistinctAlbums($userId),
+            $this->points($this->historyRepository->countDistinctAlbumsByYear($userId), $startYear, $endYear),
+            $this->historyRepository->countDistinctTracks($userId),
+            $this->points($this->historyRepository->countDistinctTracksByYear($userId), $startYear, $endYear),
+        );
+    }
+
+    /**
+     * @param array<int, int> $counts
+     * @return list<array{label: string, value: int}>
+     */
+    private function points(array $counts, int $startYear, int $endYear): array
+    {
         $points = [];
 
         for ($year = $startYear; $year <= $endYear; $year++) {
@@ -40,12 +61,6 @@ class SummarizeHistoryTask extends ParentTask
             ];
         }
 
-        return new HistoryStats(
-            $total,
-            round($total / $days, 2),
-            $days,
-            'year',
-            $points,
-        );
+        return $points;
     }
 }

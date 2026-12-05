@@ -16,6 +16,12 @@ class HistoryStatsTransformer extends TransformerAbstract
             'days' => $stats->days,
             'unit' => $stats->unit,
             'points' => $stats->points,
+            'artists_total' => $stats->artistsTotal,
+            'artists_points' => $stats->artistPoints,
+            'albums_total' => $stats->albumsTotal,
+            'albums_points' => $stats->albumPoints,
+            'tracks_total' => $stats->tracksTotal,
+            'tracks_points' => $stats->trackPoints,
         ];
     }
 }

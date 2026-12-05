@@ -113,9 +113,36 @@ class ListHistoryTest extends TestCase
             ->assertJsonPath('data.attributes.unit', 'year')
             ->assertJsonPath('data.attributes.points.0', ['label' => '2024', 'value' => 1])
             ->assertJsonPath('data.attributes.points.1', ['label' => '2025', 'value' => 0])
-            ->assertJsonPath('data.attributes.points.2', ['label' => '2026', 'value' => 2]);
+            ->assertJsonPath('data.attributes.points.2', ['label' => '2026', 'value' => 2])
+            ->assertJsonPath('data.attributes.artists_total', 1)
+            ->assertJsonPath('data.attributes.artists_points.0', ['label' => '2024', 'value' => 1])
+            ->assertJsonPath('data.attributes.artists_points.1', ['label' => '2025', 'value' => 0])
+            ->assertJsonPath('data.attributes.artists_points.2', ['label' => '2026', 'value' => 1])
+            ->assertJsonPath('data.attributes.albums_total', 1)
+            ->assertJsonPath('data.attributes.albums_points.2', ['label' => '2026', 'value' => 1])
+            ->assertJsonPath('data.attributes.tracks_total', 1)
+            ->assertJsonPath('data.attributes.tracks_points.1', ['label' => '2025', 'value' => 0]);
 
         $this->assertEqualsWithDelta(round(3 / $days, 2), $response->json('data.attributes.per_day'), 0.001);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/artists')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('data.0.attributes.name', 'Metallica');
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/albums')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.attributes.name', 'Black Album');
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/history/tracks')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.attributes.name', 'One');
 
         Carbon::setTestNow();
     }

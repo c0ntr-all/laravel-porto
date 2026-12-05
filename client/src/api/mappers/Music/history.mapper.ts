@@ -39,25 +39,38 @@ export function mapHistoryPage(response: IJsonApiResponse, itemCount: number): I
 export function mapHistoryStats(response: IJsonApiResponse): IHistoryStats {
   const resource = asRecord(response.data)
   const attributes = asRecord(resource?.attributes) ?? {}
-  const points = Array.isArray(attributes.points) ? attributes.points : []
 
   return {
     total: asNumber(attributes.total, 0),
     perDay: asNumber(attributes.per_day, 0),
     days: asNumber(attributes.days, 0),
     unit: typeof attributes.unit === 'string' ? attributes.unit : 'year',
-    points: points.flatMap(point => {
-      const row = asRecord(point)
-      if (!row || row.label == null) {
-        return []
-      }
-
-      return [{
-        label: String(row.label),
-        value: asNumber(row.value, 0)
-      }]
-    })
+    points: mapPoints(attributes.points),
+    artistsTotal: asNumber(attributes.artists_total, 0),
+    artistPoints: mapPoints(attributes.artists_points),
+    albumsTotal: asNumber(attributes.albums_total, 0),
+    albumPoints: mapPoints(attributes.albums_points),
+    tracksTotal: asNumber(attributes.tracks_total, 0),
+    trackPoints: mapPoints(attributes.tracks_points)
   }
+}
+
+function mapPoints(value: unknown): Array<{ label: string, value: number }> {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.flatMap(point => {
+    const row = asRecord(point)
+    if (!row || row.label == null) {
+      return []
+    }
+
+    return [{
+      label: String(row.label),
+      value: asNumber(row.value, 0)
+    }]
+  })
 }
 
 function asNumber(value: unknown, fallback: number): number {

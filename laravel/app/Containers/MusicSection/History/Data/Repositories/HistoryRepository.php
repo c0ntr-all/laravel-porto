@@ -2,17 +2,23 @@
 
 namespace App\Containers\MusicSection\History\Data\Repositories;
 
+use App\Containers\MusicSection\Album\Models\Album;
+use App\Containers\MusicSection\Artist\Models\Artist;
 use App\Containers\MusicSection\History\Data\DTO\CreateHistoryDto;
 use App\Containers\MusicSection\History\Data\DTO\UpdateHistoryDto;
 use App\Containers\MusicSection\History\Models\History;
 use App\Containers\MusicSection\History\Support\HistoryTimezone;
+use App\Containers\MusicSection\Track\Models\Track;
 use App\Ship\Parents\QueryBuilder\QueryBuilder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Spatie\QueryBuilder\AllowedFilter;
 
 class HistoryRepository
 {
     public const PER_PAGE = 50;
+
+    public const CATALOG_PER_PAGE = 24;
 
     public function __construct(
         private readonly HistoryTimezone $historyTimezone,
@@ -79,6 +85,85 @@ class HistoryRepository
         return $counts;
     }
 
+    public function countDistinctArtists(int $userId): int
+    {
+        return $this->countDistinct($userId, 'music_track_artist.artist_id', function (Builder $query): void {
+            $query->join('music_track_artist', 'music_track_artist.track_id', '=', 'music_history.track_id');
+        });
+    }
+
+    public function countDistinctAlbums(int $userId): int
+    {
+        return $this->countDistinct($userId, 'music_tracks.album_id', function (Builder $query): void {
+            $query->join('music_tracks', 'music_tracks.id', '=', 'music_history.track_id')
+                ->whereNotNull('music_tracks.album_id');
+        });
+    }
+
+    public function countDistinctTracks(int $userId): int
+    {
+        return $this->countDistinct($userId, 'music_history.track_id');
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function countDistinctArtistsByYear(int $userId): array
+    {
+        return $this->countDistinctByYear($userId, 'music_track_artist.artist_id', function (Builder $query): void {
+            $query->join('music_track_artist', 'music_track_artist.track_id', '=', 'music_history.track_id');
+        });
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function countDistinctAlbumsByYear(int $userId): array
+    {
+        return $this->countDistinctByYear($userId, 'music_tracks.album_id', function (Builder $query): void {
+            $query->join('music_tracks', 'music_tracks.id', '=', 'music_history.track_id')
+                ->whereNotNull('music_tracks.album_id');
+        });
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function countDistinctTracksByYear(int $userId): array
+    {
+        return $this->countDistinctByYear($userId, 'music_history.track_id');
+    }
+
+    public function paginateScrobbledArtists(int $userId, int $perPage, int $page): LengthAwarePaginator
+    {
+        return Artist::query()
+            ->whereIn('music_artists.id', $this->scrobbledArtistIds($userId))
+            ->orderBy('music_artists.name')
+            ->orderBy('music_artists.id')
+            ->paginate($this->perPage($perPage), ['*'], 'page', max(1, $page));
+    }
+
+    public function paginateScrobbledAlbums(int $userId, int $perPage, int $page): LengthAwarePaginator
+    {
+        return Album::query()
+            ->with('albumType')
+            ->withCount(['versions', 'discs'])
+            ->whereIn('music_albums.id', $this->scrobbledAlbumIds($userId))
+            ->orderBy('music_albums.name')
+            ->orderBy('music_albums.id')
+            ->paginate($this->perPage($perPage), ['*'], 'page', max(1, $page));
+    }
+
+    public function paginateScrobbledTracks(int $userId, int $perPage, int $page): LengthAwarePaginator
+    {
+        return Track::withTrashed()
+            ->with(['artists', 'album.albumType', 'rate'])
+            ->whereIn('music_tracks.id', $this->scrobbledTrackIds($userId))
+            ->orderBy('music_tracks.name')
+            ->orderBy('music_tracks.id')
+            ->paginate($this->perPage($perPage), ['*'], 'page', max(1, $page));
+    }
+
     public function create(CreateHistoryDto $dto): History
     {
         return History::create([
@@ -98,5 +183,72 @@ class HistoryRepository
     public function delete(History $history): ?bool
     {
         return $history->delete();
+    }
+
+    private function perPage(int $perPage): int
+    {
+        return max(1, min($perPage, 100));
+    }
+
+    private function countDistinct(int $userId, string $column, ?callable $constrain = null): int
+    {
+        $query = History::query()->where('music_history.user_id', $userId);
+        if ($constrain !== null) {
+            $constrain($query);
+        }
+
+        return (int) $query->distinct()->count($column);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function countDistinctByYear(int $userId, string $column, ?callable $constrain = null): array
+    {
+        $year = $this->historyTimezone->yearExpression('music_history.created_at');
+        $query = History::query()->where('music_history.user_id', $userId);
+        if ($constrain !== null) {
+            $constrain($query);
+        }
+
+        $rows = $query
+            ->selectRaw($year.' as bucket, COUNT(DISTINCT '.$column.') as total')
+            ->groupByRaw($year)
+            ->orderBy('bucket')
+            ->get();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row->bucket] = (int) $row->total;
+        }
+
+        return $counts;
+    }
+
+    private function scrobbledArtistIds(int $userId): Builder
+    {
+        return History::query()
+            ->select('music_track_artist.artist_id')
+            ->join('music_track_artist', 'music_track_artist.track_id', '=', 'music_history.track_id')
+            ->where('music_history.user_id', $userId)
+            ->distinct();
+    }
+
+    private function scrobbledAlbumIds(int $userId): Builder
+    {
+        return History::query()
+            ->select('music_tracks.album_id')
+            ->join('music_tracks', 'music_tracks.id', '=', 'music_history.track_id')
+            ->where('music_history.user_id', $userId)
+            ->whereNotNull('music_tracks.album_id')
+            ->distinct();
+    }
+
+    private function scrobbledTrackIds(int $userId): Builder
+    {
+        return History::query()
+            ->select('music_history.track_id')
+            ->where('music_history.user_id', $userId)
+            ->distinct();
     }
 }

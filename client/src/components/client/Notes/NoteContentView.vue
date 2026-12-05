@@ -1,5 +1,5 @@
 <template>
-  <div class="note-content">
+  <div class="note-content note-body">
     <component
       :is="body"
       v-if="hasContent"
@@ -25,8 +25,11 @@ import { computed, h, type VNode } from 'vue'
 import { RouterLink } from 'vue-router'
 import { INoteLink } from 'src/types'
 import GalleryCarousel from 'src/components/client/Gallery/GalleryCarousel.vue'
+import NoteCode from 'src/components/client/Notes/NoteCode.vue'
 import { useNoteGalleryViewer } from 'src/composables/client/Notes/useNoteGalleryViewer'
 import { galleryImageKey } from 'src/utils/Notes/noteGalleryImage'
+import { resolveAuthedMediaUrl } from 'src/utils/gallery'
+import { codeText, noteCodeLanguage } from 'src/utils/Notes/noteCode'
 
 const props = defineProps<{
   content: string | null
@@ -197,11 +200,31 @@ function renderNode (
   if (!SAFE_TAGS.has(tag)) return children
   if (tag === 'br' || tag === 'hr') return [h(tag)]
 
+  if (tag === 'pre') {
+    const code = element.querySelector('code')
+    const source = code ?? element
+    if (element.classList.contains('note-code') || code) {
+      return [h(NoteCode, {
+        block: true,
+        language: noteCodeLanguage(source.getAttribute('class') ?? element.getAttribute('class')),
+        code: codeText(source)
+      })]
+    }
+  }
+
+  if (tag === 'code' && !element.closest('pre')) {
+    return [h(NoteCode, {
+      block: false,
+      language: noteCodeLanguage(element.getAttribute('class')),
+      code: codeText(element)
+    })]
+  }
+
   if (tag === 'img') {
     const src = safeUrl(element.getAttribute('src') ?? '', false)
     if (!src) return []
     const alt = element.getAttribute('alt') ?? ''
-    const attrs: Record<string, string> = { src, alt }
+    const attrs: Record<string, string> = { src: resolveAuthedMediaUrl(src), alt }
     const width = pixelAttr(element.getAttribute('width'))
     const height = pixelAttr(element.getAttribute('height'))
     if (width) attrs.width = width
@@ -268,10 +291,6 @@ function renderHtml (
     color: #9aa0b5;
   }
 
-  :deep(p) {
-    margin: 0 0 0.7em;
-  }
-
   :deep(.note-content__zoom) {
     display: inline-block;
     width: fit-content;
@@ -281,87 +300,6 @@ function renderHtml (
     background: none;
     line-height: 0;
     cursor: zoom-in;
-  }
-
-  :deep(img:not([width][height])) {
-    max-width: 100%;
-    height: auto;
-  }
-
-  :deep(.note-callout) {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 0 0 0.8em;
-    padding: 10px 12px;
-    border-radius: 10px;
-  }
-
-  :deep(.note-callout__mark) {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 22px;
-    text-align: center;
-  }
-
-  :deep(.note-callout > div) {
-    flex: 1;
-    min-width: 0;
-  }
-
-  :deep(.note-callout--red) {
-    background: #fdecea;
-    color: #8a1f17;
-  }
-
-  :deep(.note-callout--red .note-callout__mark) {
-    background: #e53935;
-  }
-
-  :deep(.note-callout--yellow) {
-    background: #fff8e1;
-    color: #8a5a00;
-  }
-
-  :deep(.note-callout--yellow .note-callout__mark) {
-    background: #f9a825;
-  }
-
-  :deep(.note-callout--green) {
-    background: #e8f6ee;
-    color: #1b5e20;
-  }
-
-  :deep(.note-callout--green .note-callout__mark) {
-    background: #43a047;
-  }
-
-  :deep(.note-callout--blue) {
-    background: #e8f1fb;
-    color: #0d47a1;
-  }
-
-  :deep(.note-callout--blue .note-callout__mark) {
-    background: #1e88e5;
-  }
-
-  :deep(.note-table) {
-    width: 100%;
-    margin: 0 0 0.8em;
-    border-collapse: collapse;
-    table-layout: fixed;
-
-    td,
-    th {
-      border: 1px solid #d7dbe8;
-      padding: 6px 8px;
-      vertical-align: top;
-    }
   }
 
   :deep(.note-wiki-link) {

@@ -30,7 +30,7 @@
       <q-card class="media-attach-dialog">
         <header class="media-attach-dialog__header">
           <h2 class="media-attach-dialog__title">
-            Прикрепить файл
+            {{ title }}
           </h2>
           <q-btn
             flat
@@ -185,6 +185,7 @@ const props = withDefaults(defineProps<{
   allowTask?: boolean
   allowAlbum?: boolean
   allowNote?: boolean
+  title?: string
 }>(), {
   limit: 10,
   accept: 'image/*,video/*',
@@ -200,7 +201,8 @@ const props = withDefaults(defineProps<{
   disable: false,
   allowTask: true,
   allowAlbum: true,
-  allowNote: true
+  allowNote: true,
+  title: 'Прикрепить файл'
 })
 
 const emit = defineEmits<{

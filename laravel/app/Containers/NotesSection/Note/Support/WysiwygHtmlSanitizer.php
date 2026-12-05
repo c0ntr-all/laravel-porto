@@ -52,6 +52,22 @@ final class WysiwygHtmlSanitizer
     ];
 
     /**
+     * Keep in sync with client/src/utils/Notes/noteCode.ts.
+     *
+     * @var list<string>
+     */
+    private const CODE_LANGUAGES = [
+        'php',
+        'javascript',
+        'vue',
+        'typescript',
+        'go',
+        'bash',
+        'csharp',
+        'cpp',
+    ];
+
+    /**
      * @var array<string, string>
      */
     private const FONT_FACES = [
@@ -195,7 +211,7 @@ final class WysiwygHtmlSanitizer
     {
         return match ($name) {
             'href' => $this->safeUrl($value, allowMailto: true),
-            'src' => $this->safeUrl($value, allowMailto: false),
+            'src' => $this->safeUrl($this->stripGalleryAccessToken($value), allowMailto: false),
             'target' => in_array(strtolower(trim($value)), ['_blank', '_self'], true)
                 ? strtolower(trim($value))
                 : null,
@@ -209,6 +225,42 @@ final class WysiwygHtmlSanitizer
             'data-gallery-id' => $this->galleryImageId($value),
             default => null,
         };
+    }
+
+    private function stripGalleryAccessToken(string $url): string
+    {
+        if (! str_contains($url, '/api/v1/gallery/') || ! str_contains($url, 'access_token=')) {
+            return $url;
+        }
+
+        $parts = parse_url($url);
+        if (! is_array($parts)) {
+            return $url;
+        }
+
+        $query = [];
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        unset($query['access_token']);
+
+        $stored = '';
+        if (isset($parts['scheme'])) {
+            $stored .= $parts['scheme'].'://';
+        }
+        if (isset($parts['host'])) {
+            $stored .= $parts['host'];
+        }
+        if (isset($parts['port'])) {
+            $stored .= ':'.$parts['port'];
+        }
+        $stored .= $parts['path'] ?? '';
+        if ($query !== []) {
+            $stored .= '?'.http_build_query($query);
+        }
+        if (isset($parts['fragment'])) {
+            $stored .= '#'.$parts['fragment'];
+        }
+
+        return $stored;
     }
 
     private function safeUrl(string $url, bool $allowMailto): ?string
@@ -332,12 +384,25 @@ final class WysiwygHtmlSanitizer
         $kept = [];
 
         foreach ($tokens as $token) {
-            if (in_array($token, self::CALLOUT_CLASSES, true)) {
+            if (in_array($token, self::CALLOUT_CLASSES, true) || $this->isCodeClass($token)) {
                 $kept[$token] = $token;
             }
         }
 
         return $kept === [] ? null : implode(' ', $kept);
+    }
+
+    private function isCodeClass(string $token): bool
+    {
+        if ($token === 'note-code') {
+            return true;
+        }
+
+        if (! str_starts_with($token, 'language-')) {
+            return false;
+        }
+
+        return in_array(substr($token, strlen('language-')), self::CODE_LANGUAGES, true);
     }
 
     private function safeColor(string $value): ?string

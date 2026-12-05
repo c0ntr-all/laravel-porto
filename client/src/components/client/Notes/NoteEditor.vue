@@ -108,7 +108,7 @@
           ref="editorRef"
           v-model="draftContent"
           min-height="12rem"
-          content-class="note-editor__content"
+          content-class="note-editor__content note-body"
           :toolbar="editorToolbar"
           :definitions="editorDefinitions"
           @focus="bindEditorChrome"
@@ -149,14 +149,53 @@
         >
           <q-tooltip>Добавить строку</q-tooltip>
         </q-btn>
-        <input
-          ref="imageInput"
-          class="note-editor__file"
-          type="file"
+        <AppMediaAttach
+          title="Добавить изображение"
           accept="image/*"
           multiple
-          @change="onImages"
+          :allow-task="false"
+          :allow-album="false"
+          :allow-note="false"
+          @select-files="onDeviceImages"
+          @select-gallery="onGalleryImages"
         >
+          <template #default="{ open }">
+            <button
+              ref="imageSourceButton"
+              type="button"
+              class="note-editor__file"
+              @click="open"
+            />
+          </template>
+        </AppMediaAttach>
+        <AppModal
+          v-model="codeDialogOpen"
+          width="360px"
+          max-width="92vw"
+        >
+          <template #header>
+            {{ codeMode === 'block' ? 'Блок кода' : 'Строчный код' }}
+          </template>
+          <template #body>
+            <CodeLanguageFields v-model="codeLanguage" />
+          </template>
+          <template #footer>
+            <q-btn
+              flat
+              no-caps
+              color="grey-8"
+              label="Отмена"
+              @click="codeDialogOpen = false"
+            />
+            <q-btn
+              unelevated
+              no-caps
+              color="primary"
+              label="Вставить"
+              @click="applyCodeInsert"
+            />
+          </template>
+        </AppModal>
         <EditorElementDialogHost
           :content="editorContent"
           :definitions="noteEditorElements"
@@ -192,15 +231,21 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import type { QEditor, QEditorCommand } from 'quasar'
+import { Notify, type QEditor, type QEditorCommand } from 'quasar'
 import { galleryApi } from 'src/api/requests/galleryApi'
 import { mapGalleryAlbumsResponse, mapGalleryMediaUploadResponse } from 'src/api/mappers/gallery.mapper'
 import { INote, INoteUpdatePayload } from 'src/types'
+import { IGalleryMediaItem } from 'src/types/gallery'
 import { handleApiError } from 'src/utils/jsonapi'
-import { galleryUploadUrl, resolveMediaUrl } from 'src/utils/gallery'
+import { galleryUploadUrl, isGalleryVideo, resolveAuthedMediaUrl } from 'src/utils/gallery'
+import { signNoteGalleryImages, stripGalleryAccessToken } from 'src/utils/Notes/noteGalleryImage'
+import { isNoteCodeLanguage } from 'src/utils/Notes/noteCode'
 import NoteContentView from 'src/components/client/Notes/NoteContentView.vue'
 import NoteLinksPanel from 'src/components/client/Notes/NoteLinksPanel.vue'
+import AppMediaAttach from 'src/components/default/AppMediaAttach.vue'
+import AppModal from 'src/components/default/AppModal.vue'
 import EditorElementDialogHost from 'src/components/client/Notes/editor/EditorElementDialogHost.vue'
+import CodeLanguageFields from 'src/components/client/Notes/editor/code/CodeLanguageFields.vue'
 import { noteEditorElements } from 'src/components/client/Notes/editor/noteEditorElements'
 
 const props = defineProps<{
@@ -232,9 +277,17 @@ const CALLOUT_CLASS: Record<CalloutTone, string> = {
 const editorToolbar = [
   ['left', 'center', 'right', 'justify'],
   ['bold', 'italic', 'underline', 'strike'],
+  [{
+    icon: 'title',
+    label: 'Заголовок',
+    fixedLabel: true,
+    fixedIcon: true,
+    list: 'no-icons',
+    options: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']
+  }],
   ['unordered', 'ordered'],
   ['calloutRed', 'calloutYellow', 'calloutGreen', 'calloutBlue'],
-  ['image', 'table'],
+  ['codeInline', 'codeBlock', 'image', 'table'],
   ['undo', 'redo']
 ]
 
@@ -254,11 +307,15 @@ const nameError = ref('')
 const imageUploading = ref(false)
 const editorRef = ref<QEditor | null>(null)
 const frameRef = ref<HTMLElement | null>(null)
-const imageInput = ref<HTMLInputElement | null>(null)
+const imageSourceButton = ref<HTMLButtonElement | null>(null)
+const codeDialogOpen = ref(false)
+const codeMode = ref<'inline' | 'block'>('block')
+const codeLanguage = ref({ language: 'php' })
 const editorContent = shallowRef<HTMLElement | null>(null)
 const tableControls = ref<TableBox | null>(null)
 
 let chromeContent: HTMLElement | null = null
+let savedRange: Range | null = null
 let activeTable: HTMLTableElement | null = null
 let hoveredTable: HTMLTableElement | null = null
 let pointerOnPlus = false
@@ -308,7 +365,7 @@ onBeforeUnmount(unbindEditorChrome)
 
 function applyServer (preferEdit: boolean): void {
   draftName.value = props.note.name
-  draftContent.value = props.note.content ?? ''
+  draftContent.value = signNoteGalleryImages(props.note.content ?? '')
   nameError.value = ''
   editing.value = preferEdit
 }
@@ -322,8 +379,10 @@ function plainText (value: string | null): string {
 }
 
 function sameContent (left: string | null, right: string): boolean {
-  if ((left ?? '') === right) return true
-  return plainText(left) === '' && plainText(right) === ''
+  const storedLeft = stripGalleryAccessToken(left ?? '')
+  const storedRight = stripGalleryAccessToken(right)
+  if (storedLeft === storedRight) return true
+  return plainText(storedLeft) === '' && plainText(storedRight) === ''
 }
 
 function calloutButton (tip: string, color: string, tone: CalloutTone): QEditorCommand {
@@ -375,43 +434,145 @@ function insertBlock (html: string, where: 'inside' | 'after', caretSelector = '
 
 function pickImages (): void {
   if (imageUploading.value) return
-  imageInput.value?.click()
+  imageSourceButton.value?.click()
 }
 
-async function onImages (event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? []).filter(file => file.type.startsWith('image/'))
-  input.value = ''
-  if (!files.length) return
+async function onDeviceImages (files: File[]): Promise<void> {
+  const images = files.filter(file => file.type.startsWith('image/'))
+  if (!images.length) return
 
   imageUploading.value = true
 
   try {
     const albumId = await resolveUploadAlbumId()
 
-    for (const file of files) {
+    for (const file of images) {
       const response = await galleryApi.upload(
         galleryUploadUrl(albumId, 'photo', 'device'),
         file,
         () => undefined
       )
       const [image] = mapGalleryMediaUploadResponse(response)
-      const src = resolveMediaUrl(image?.original || image?.preview_thumb_path)
-      if (!src) {
-        throw new Error('Сервер не вернул адрес изображения')
-      }
-
-      const galleryId = image?.id ? ` data-gallery-id="${escapeAttr(image.id)}"` : ''
-      insertBlock(
-        `<img data-note-insert="1"${galleryId} src="${escapeAttr(src)}" alt="${escapeAttr(imageAlt(file.name))}">`,
-        'after'
-      )
+      if (!image) throw new Error('Сервер не вернул адрес изображения')
+      insertGalleryImage(image, imageAlt(file.name))
     }
   } catch (error) {
     handleApiError(error)
   } finally {
     imageUploading.value = false
   }
+}
+
+function onGalleryImages (items: IGalleryMediaItem[]): void {
+  const photos = items.filter(item => !isGalleryVideo(item))
+  if (!photos.length) {
+    Notify.create({ type: 'warning', message: 'В заметку можно вставить только фото' })
+    return
+  }
+
+  photos.forEach(item => insertGalleryImage(item, item.name))
+}
+
+function insertGalleryImage (
+  image: { id?: string, original?: string, original_path?: string, preview_thumb_path?: string },
+  alt: string
+): void {
+  const src = resolveAuthedMediaUrl(image.original || image.original_path || image.preview_thumb_path)
+  if (!src) return
+
+  const galleryId = image.id ? ` data-gallery-id="${escapeAttr(image.id)}"` : ''
+  insertBlock(
+    `<img data-note-insert="1"${galleryId} src="${escapeAttr(src)}" alt="${escapeAttr(alt)}">`,
+    'after'
+  )
+}
+
+function headingCommand (level: number): QEditorCommand {
+  const label = `Заголовок ${level}`
+  return {
+    cmd: 'formatBlock',
+    param: `H${level}`,
+    tip: label,
+    htmlTip: `<span>${label}</span>`
+  }
+}
+
+function openCodeDialog (mode: 'inline' | 'block'): void {
+  const content = editorRef.value?.getContentEl()
+  const selection = window.getSelection()
+  savedRange = null
+
+  if (content && selection && selection.rangeCount > 0) {
+    const range = selection.getRangeAt(0)
+    if (content.contains(range.commonAncestorContainer)) savedRange = range.cloneRange()
+  }
+
+  codeMode.value = mode
+  codeDialogOpen.value = true
+}
+
+function applyCodeInsert (): void {
+  const language = codeLanguage.value.language
+  if (!isNoteCodeLanguage(language)) return
+
+  const content = editorRef.value?.getContentEl()
+  const text = savedRange && !savedRange.collapsed ? savedRange.toString() : ''
+  codeDialogOpen.value = false
+
+  nextTick(() => {
+    if (!(content instanceof HTMLElement)) return
+    content.focus()
+    restoreSelection()
+    document.execCommand('insertHTML', false, codeMarkup(language, codeMode.value, text))
+    const inserted = content.querySelector('[data-note-insert]')
+    if (inserted instanceof HTMLElement) {
+      inserted.removeAttribute('data-note-insert')
+      if (codeMode.value === 'block') {
+        ensureTrailingParagraph(inserted)
+        const target = inserted.querySelector('code')
+        if (target instanceof HTMLElement) placeCaretAtStart(target)
+      } else {
+        placeCaretAtStart(inserted)
+      }
+    }
+    savedRange = null
+    syncEditor(content)
+  })
+}
+
+function restoreSelection (): void {
+  if (!savedRange) return
+  const selection = window.getSelection()
+  if (!selection) return
+  selection.removeAllRanges()
+  try {
+    selection.addRange(savedRange)
+  } catch {
+    savedRange = null
+  }
+}
+
+function codeMarkup (language: string, mode: 'inline' | 'block', text: string): string {
+  const body = codeInnerHtml(text)
+  const lang = `language-${language}`
+
+  if (mode === 'block') {
+    return `<pre data-note-insert="1" class="note-code"><code class="${lang}">${body}</code></pre>`
+  }
+
+  return `<code data-note-insert="1" class="note-code ${lang}">${body}</code>`
+}
+
+function codeInnerHtml (text: string): string {
+  if (!text) return '<br>'
+  return text.split('\n').map(line => escapeHtml(line) || '<br>').join('<br>')
+}
+
+function escapeHtml (value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 }
 
 async function resolveUploadAlbumId (): Promise<string> {
@@ -689,6 +850,24 @@ function addRow (): void {
 }
 
 const editorDefinitions: Record<string, QEditorCommand> = {
+  h1: headingCommand(1),
+  h2: headingCommand(2),
+  h3: headingCommand(3),
+  h4: headingCommand(4),
+  h5: headingCommand(5),
+  h6: headingCommand(6),
+  codeInline: {
+    tip: 'Строчный код',
+    icon: 'code',
+    type: 'no-state',
+    handler: () => openCodeDialog('inline')
+  },
+  codeBlock: {
+    tip: 'Блок кода',
+    icon: 'integration_instructions',
+    type: 'no-state',
+    handler: () => openCodeDialog('block')
+  },
   calloutRed: calloutButton('Красная панель', 'negative', 'red'),
   calloutYellow: calloutButton('Жёлтая панель', 'warning', 'yellow'),
   calloutGreen: calloutButton('Зелёная панель', 'positive', 'green'),
@@ -721,7 +900,9 @@ function submit (): void {
   }
 
   if (name !== props.note.name) payload.name = name
-  if (!sameContent(props.note.content, draftContent.value)) payload.content = draftContent.value
+  if (!sameContent(props.note.content, draftContent.value)) {
+    payload.content = stripGalleryAccessToken(draftContent.value)
+  }
   if (payload.name === undefined && payload.content === undefined) return
 
   emit('save', payload)
@@ -795,85 +976,5 @@ function submit (): void {
     cursor: pointer;
   }
 
-  :deep(.note-editor__content img:not([width][height])) {
-    max-width: 100%;
-    height: auto;
-  }
-
-  :deep(.note-table) {
-    width: 100%;
-    margin: 0 0 0.8em;
-    border-collapse: collapse;
-    table-layout: fixed;
-
-    td {
-      border: 1px solid #d7dbe8;
-      padding: 6px 8px;
-      vertical-align: top;
-      min-width: 48px;
-    }
-  }
-
-  :deep(.note-callout) {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 0 0 0.8em;
-    padding: 10px 12px;
-    border-radius: 10px;
-  }
-
-  :deep(.note-callout__mark) {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 22px;
-    text-align: center;
-  }
-
-  :deep(.note-callout > div) {
-    flex: 1;
-    min-width: 0;
-  }
-
-  :deep(.note-callout--red) {
-    background: #fdecea;
-    color: #8a1f17;
-  }
-
-  :deep(.note-callout--red .note-callout__mark) {
-    background: #e53935;
-  }
-
-  :deep(.note-callout--yellow) {
-    background: #fff8e1;
-    color: #8a5a00;
-  }
-
-  :deep(.note-callout--yellow .note-callout__mark) {
-    background: #f9a825;
-  }
-
-  :deep(.note-callout--green) {
-    background: #e8f6ee;
-    color: #1b5e20;
-  }
-
-  :deep(.note-callout--green .note-callout__mark) {
-    background: #43a047;
-  }
-
-  :deep(.note-callout--blue) {
-    background: #e8f1fb;
-    color: #0d47a1;
-  }
-
-  :deep(.note-callout--blue .note-callout__mark) {
-    background: #1e88e5;
-  }
 }
 </style>

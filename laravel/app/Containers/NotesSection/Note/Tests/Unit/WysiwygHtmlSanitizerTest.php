@@ -118,6 +118,32 @@ class WysiwygHtmlSanitizerTest extends TestCase
         $this->assertStringNotContainsString('data-gallery-id', strtolower($bad));
     }
 
+    public function test_keeps_code_language_class_and_drops_unknown_classes(): void
+    {
+        $clean = $this->sanitizer->sanitize(
+            '<pre class="note-code evil"><code class="language-php language-nope">echo 1;</code></pre>'
+        );
+
+        $this->assertNotNull($clean);
+        $this->assertStringContainsString('note-code', $clean);
+        $this->assertStringContainsString('language-php', $clean);
+        $this->assertStringContainsString('echo 1;', $clean);
+        $this->assertStringNotContainsString('evil', $clean);
+        $this->assertStringNotContainsString('language-nope', $clean);
+    }
+
+    public function test_drops_gallery_file_access_token_and_keeps_the_file_url(): void
+    {
+        $clean = $this->sanitizer->sanitize(
+            '<img src="http://docker-porto.loc/api/v1/gallery/images/14/file?access_token=secret-token" alt="Фото">'
+        );
+
+        $this->assertNotNull($clean);
+        $this->assertStringContainsString('http://docker-porto.loc/api/v1/gallery/images/14/file', $clean);
+        $this->assertStringNotContainsString('access_token', $clean);
+        $this->assertStringNotContainsString('secret-token', $clean);
+    }
+
     public function test_null_and_blank_content_stay_empty(): void
     {
         $this->assertNull($this->sanitizer->sanitize(null));

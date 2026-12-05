@@ -48,5 +48,13 @@ export const movieFolderApi = {
     const response = await api.delete(`v1/movie/folders/${folderId}/movies/${movieId}`)
 
     return response.data
+  },
+
+  async importMovies(folderId: string, file: File): Promise<IJsonApiResponse> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await api.post(`v1/movie/folders/${folderId}/movies/import`, formData)
+
+    return response.data
   }
 }

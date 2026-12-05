@@ -19,11 +19,16 @@ import {
   sortedMovieFolders,
   withFolderMembership
 } from 'src/utils/movieFolders'
+import {
+  folderImportSummary,
+  IFolderMovieImportResult
+} from 'src/utils/Movie/folderImport'
 
 export const useMovieFolderStore = defineStore('movieFolders', () => {
   const folders = ref<IMovieFolder[]>([])
   const isLoading = ref(false)
   const isSaving = ref(false)
+  const isImporting = ref(false)
   const pendingKeys = ref<string[]>([])
   const folderMovies = ref<IMovie[]>([])
   const folderMoviesId = ref<string | null>(null)
@@ -287,11 +292,39 @@ export const useMovieFolderStore = defineStore('movieFolders', () => {
     await toggleMovieInFolder(movie, folder)
   }
 
+  async function importFolderMovies(folderId: string, file: File): Promise<boolean> {
+    if (isImporting.value) {
+      return false
+    }
+
+    isImporting.value = true
+
+    try {
+      const response = await movieFolderApi.importMovies(folderId, file)
+      const data = response.data as unknown as IFolderMovieImportResult | undefined
+      handleApiSuccess({
+        meta: {
+          message: folderImportSummary({
+            attached: Number(data?.attached ?? 0),
+            updated: Number(data?.updated ?? 0)
+          })
+        }
+      })
+      await getFolders()
+      await getFolderMovies(folderId)
+
+      return true
+    } finally {
+      isImporting.value = false
+    }
+  }
+
   return {
     folders,
     sortedFolders,
     isLoading,
     isSaving,
+    isImporting,
     folderMovies,
     folderMoviesId,
     isFolderMoviesLoading,
@@ -306,6 +339,7 @@ export const useMovieFolderStore = defineStore('movieFolders', () => {
     isPending,
     isMovieInFolder,
     toggleMovieFolder,
-    toggleMovieInFolder
+    toggleMovieInFolder,
+    importFolderMovies
   }
 })

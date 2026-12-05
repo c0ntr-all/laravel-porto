@@ -12,17 +12,27 @@
         </div>
       </div>
 
-      <q-btn-toggle
-        v-model="viewMode"
-        class="movie-folder-page__view"
-        unelevated
-        dense
-        no-caps
-        toggle-color="primary"
-        color="grey-2"
-        text-color="primary"
-        :options="viewModeOptions"
-      >
+      <div class="movie-folder-page__tools">
+        <q-btn
+          v-if="canImport"
+          outline
+          no-caps
+          color="primary"
+          icon="upload_file"
+          label="Загрузить из CSV"
+          @click="importOpen = true"
+        />
+        <q-btn-toggle
+          v-model="viewMode"
+          class="movie-folder-page__view"
+          unelevated
+          dense
+          no-caps
+          toggle-color="primary"
+          color="grey-2"
+          text-color="primary"
+          :options="viewModeOptions"
+        >
         <template #tile>
           <q-icon name="grid_view" size="sm" />
           <q-tooltip>Плитка</q-tooltip>
@@ -31,7 +41,8 @@
           <q-icon name="view_agenda" size="sm" />
           <q-tooltip>Список</q-tooltip>
         </template>
-      </q-btn-toggle>
+        </q-btn-toggle>
+      </div>
     </header>
 
     <MoviesPageSkeleton
@@ -82,6 +93,25 @@
         body="Папка могла быть удалена или недоступна."
       />
     </q-card>
+
+    <AppModal
+      v-model="importOpen"
+      width="560px"
+      scrollable
+      :persistent="folderStore.isImporting"
+    >
+      <template #header>
+        Загрузить из CSV
+      </template>
+      <template #body>
+        <MovieFolderCsvImportDialog
+          v-if="importOpen && folder"
+          :folder-id="folder.id"
+          @cancel="importOpen = false"
+          @imported="importOpen = false"
+        />
+      </template>
+    </AppModal>
   </MoviesShell>
 </template>
 
@@ -90,8 +120,11 @@ import { computed, ref, watch } from 'vue'
 import { useMovieFolderStore } from 'src/stores/modules/movieFolderStore'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import { MoviesViewModeEnum } from 'src/enums/Movie/MoviesViewModeEnum'
+import { SystemMovieFolderEnum } from 'src/enums/Movie/SystemMovieFolderEnum'
 import { useMoviesViewMode } from 'src/composables/client/Movies/useMoviesViewMode'
 import MovieCard from 'src/components/client/Movies/MovieCard.vue'
+import MovieFolderCsvImportDialog from 'src/components/client/Movies/MovieFolderCsvImportDialog.vue'
+import AppModal from 'src/components/default/AppModal.vue'
 import MovieCardRow from 'src/components/client/Movies/MovieCardRow.vue'
 import MovieFoldersSidebar from 'src/components/client/Movies/MovieFoldersSidebar.vue'
 import MoviesShell from 'src/components/client/Movies/MoviesShell.vue'
@@ -105,7 +138,11 @@ const props = defineProps<{
 const folderStore = useMovieFolderStore()
 const { viewMode } = useMoviesViewMode()
 const isResolving = ref(true)
+const importOpen = ref(false)
 const folder = computed(() => folderStore.folderById(props.id))
+const canImport = computed(() => (
+  Boolean(folder.value) && folder.value?.slug !== SystemMovieFolderEnum.WATCHED
+))
 
 const viewModeOptions = [
   { value: MoviesViewModeEnum.TILE, slot: 'tile' },
@@ -124,6 +161,7 @@ const { sentinel } = useScrollSentinel(
 watch(
   () => props.id,
   async (id) => {
+    importOpen.value = false
     isResolving.value = true
     await folderStore.getFolders()
     await folderStore.getFolder(id)
@@ -143,6 +181,13 @@ watch(
     flex-wrap: wrap;
     gap: 12px 16px;
     margin-bottom: 1.25rem;
+  }
+
+  &__tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   &__view {

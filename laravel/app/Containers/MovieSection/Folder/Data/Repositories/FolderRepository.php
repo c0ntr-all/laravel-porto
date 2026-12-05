@@ -102,6 +102,26 @@ class FolderRepository
         return $folder->refresh();
     }
 
+    public function syncMovieAddedAt(Folder $folder, Movie $movie, Carbon $addedAt): bool
+    {
+        $exists = $folder->movies()->where('movies.id', $movie->id)->exists();
+
+        if ($exists) {
+            $folder->movies()->updateExistingPivot($movie->id, [
+                'added_at' => $addedAt,
+            ]);
+
+            return false;
+        }
+
+        $folder->movies()->attach($movie->id, [
+            'added_at' => $addedAt,
+        ]);
+        FolderMoviesCountCache::increment($folder);
+
+        return true;
+    }
+
     public function detachMovie(Folder $folder, Movie $movie): Folder
     {
         $detached = $folder->movies()->detach($movie->id);

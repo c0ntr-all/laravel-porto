@@ -44,8 +44,8 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
         $game = Game::factory()->create(['steam_id' => 3010850, 'name' => 'Gears of War: E-Day']);
         Achievement::factory()->create([
             'game_id' => $game->id,
-            'steam_api_name' => 'Spend_Energy',
-            'name' => 'Catalog name',
+            'steam_internal_name' => 'Spend_Energy',
+            'steam_localized_name' => 'Catalog name',
         ]);
 
         Http::fake([
@@ -99,7 +99,7 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
 
         $this->assertDatabaseHas('game_achievements', [
             'game_id' => $game->id,
-            'steam_api_name' => 'Spend_Energy',
+            'steam_internal_name' => 'Spend_Energy',
         ]);
         $this->assertSame(1, PlayerAchievement::query()->count());
     }
@@ -109,7 +109,7 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
         $game = Game::factory()->create(['steam_id' => 3010850]);
         Achievement::factory()->create([
             'game_id' => $game->id,
-            'steam_api_name' => 'Other_Achievement',
+            'steam_internal_name' => 'Other_Achievement',
         ]);
 
         Http::fake([
@@ -142,7 +142,7 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
         $game = Game::factory()->create(['steam_id' => 3010850]);
         Achievement::factory()->create([
             'game_id' => $game->id,
-            'steam_api_name' => 'Spend_Energy',
+            'steam_internal_name' => 'Spend_Energy',
         ]);
 
         Http::fake([

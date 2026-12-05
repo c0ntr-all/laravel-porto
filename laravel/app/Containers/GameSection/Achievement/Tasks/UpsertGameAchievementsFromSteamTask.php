@@ -27,13 +27,13 @@ class UpsertGameAchievementsFromSteamTask extends ParentTask
      *     total: int
      * }
      */
-    public function run(Game $game, ?string $language = null): array
+    public function run(Game $game): array
     {
         if ($game->steam_id === null) {
             throw new GameMissingSteamIdException((int) $game->id);
         }
 
-        $response = $this->fetchSteamGameAchievementsTask->run((int) $game->steam_id, $language);
+        $response = $this->fetchSteamGameAchievementsTask->run((int) $game->steam_id, 'russian');
 
         $created = 0;
         $updated = 0;

@@ -39,29 +39,40 @@ class ImportGameAchievementsFromSteamTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->user, 'api')
-            ->postJson('/api/v1/games/'.$game->id.'/achievements/import');
+            ->postJson('/api/v1/games/'.$game->id.'/achievements/import', [
+                'language' => 'english',
+            ]);
 
         $response->assertOk()
             ->assertJsonPath('data.0.type', 'game_achievements')
-            ->assertJsonPath('data.0.attributes.steam_api_name', 'Spend_Energy')
-            ->assertJsonPath('data.0.attributes.name', 'Стопка за стопкой, за стопкой')
-            ->assertJsonPath('data.0.attributes.player_percent_unlocked', '14.4')
+            ->assertJsonPath('data.0.attributes.steam_internal_name', 'Spend_Energy')
+            ->assertJsonPath('data.0.attributes.steam_localized_name', 'Стопка за стопкой, за стопкой')
+            ->assertJsonPath('data.0.attributes.steam_localized_desc', 'Потратьте 150 000 энергии в пункте снабжения в режиме «Осада Орды» (на любом уровне сложности).')
+            ->assertJsonPath('data.0.attributes.steam_icon', 'ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg')
+            ->assertJsonPath('data.0.attributes.steam_icon_gray', 'ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg')
+            ->assertJsonPath('data.0.attributes.steam_hidden', false)
+            ->assertJsonPath('data.0.attributes.steam_player_percent_unlocked', '14.4')
             ->assertJsonPath('data.0.attributes.steam_internal_key', 4864)
-            ->assertJsonPath('data.0.attributes.max_progress', 150000)
+            ->assertJsonPath('data.0.attributes.steam_min_progress_int', 0)
+            ->assertJsonPath('data.0.attributes.steam_max_progress_int', 150000)
+            ->assertJsonPath('data.0.attributes.steam_groupid', 0)
+            ->assertJsonPath('data.0.attributes.steam_archived', false)
+            ->assertJsonPath('data.0.attributes.steam_progress_type', 1)
             ->assertJsonPath('meta.created', 1)
             ->assertJsonPath('meta.updated', 0)
             ->assertJsonPath('meta.total', 1);
 
         $this->assertDatabaseHas('game_achievements', [
             'game_id' => $game->id,
-            'steam_api_name' => 'Spend_Energy',
-            'hidden' => false,
-            'progress_type' => 1,
+            'steam_internal_name' => 'Spend_Energy',
+            'steam_hidden' => false,
+            'steam_progress_type' => 1,
         ]);
 
         Http::assertSent(function (Request $request): bool {
             return str_contains($request->url(), 'appid=3010850')
                 && str_contains($request->url(), 'language=russian')
+                && ! str_contains($request->url(), 'language=english')
                 && str_contains($request->url(), 'key=test-steam-key');
         });
     }
@@ -71,8 +82,8 @@ class ImportGameAchievementsFromSteamTest extends TestCase
         $game = Game::factory()->create(['steam_id' => 3010850]);
         Achievement::factory()->create([
             'game_id' => $game->id,
-            'steam_api_name' => 'Spend_Energy',
-            'name' => 'Old name',
+            'steam_internal_name' => 'Spend_Energy',
+            'steam_localized_name' => 'Old name',
         ]);
 
         Http::fake([
@@ -84,7 +95,7 @@ class ImportGameAchievementsFromSteamTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.created', 0)
             ->assertJsonPath('meta.updated', 1)
-            ->assertJsonPath('data.0.attributes.name', 'Стопка за стопкой, за стопкой');
+            ->assertJsonPath('data.0.attributes.steam_localized_name', 'Стопка за стопкой, за стопкой');
 
         $this->assertSame(1, Achievement::query()->where('game_id', $game->id)->count());
     }
@@ -112,7 +123,7 @@ class ImportGameAchievementsFromSteamTest extends TestCase
         $this->assertSame(0, $exitCode);
         $this->assertDatabaseHas('game_achievements', [
             'game_id' => $game->id,
-            'steam_api_name' => 'Spend_Energy',
+            'steam_internal_name' => 'Spend_Energy',
         ]);
     }
 

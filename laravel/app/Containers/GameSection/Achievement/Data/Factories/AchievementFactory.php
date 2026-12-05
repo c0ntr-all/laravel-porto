@@ -19,11 +19,11 @@ class AchievementFactory extends Factory
     {
         return [
             'game_id' => Game::factory(),
-            'name' => fake()->unique()->words(2, true),
-            'description' => fake()->sentence(),
-            'steam_api_name' => strtoupper(fake()->unique()->bothify('ACH_????_###')),
-            'hidden' => false,
-            'archived' => false,
+            'steam_internal_name' => strtoupper(fake()->unique()->bothify('ACH_????_###')),
+            'steam_localized_name' => fake()->unique()->words(2, true),
+            'steam_localized_desc' => fake()->sentence(),
+            'steam_hidden' => false,
+            'steam_archived' => false,
         ];
     }
 }

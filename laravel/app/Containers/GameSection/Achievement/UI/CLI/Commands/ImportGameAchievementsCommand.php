@@ -14,20 +14,17 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class ImportGameAchievementsCommand extends ConsoleCommand
 {
     protected $signature = 'game:import-achievements
-                            {game : Local game id}
-                            {--language= : Steam Web API language override}';
+                            {game : Local game id}';
 
-    protected $description = 'Import Steam achievement schema for a local game';
+    protected $description = 'Import the Russian Steam achievement schema for a local game';
 
     public function handle(UpsertGameAchievementsFromSteamTask $upsertGameAchievementsFromSteamTask): int
     {
         $gameId = (int) $this->argument('game');
-        $languageOption = $this->option('language');
-        $language = is_string($languageOption) && $languageOption !== '' ? $languageOption : null;
 
         try {
             $game = Game::query()->findOrFail($gameId);
-            $result = $upsertGameAchievementsFromSteamTask->run($game, $language);
+            $result = $upsertGameAchievementsFromSteamTask->run($game);
         } catch (ModelNotFoundException) {
             $this->error('Game '.$gameId.' was not found.');
 

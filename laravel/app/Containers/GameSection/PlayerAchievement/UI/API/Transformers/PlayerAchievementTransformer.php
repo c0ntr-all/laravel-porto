@@ -29,6 +29,7 @@ class PlayerAchievementTransformer extends TransformerAbstract
             'achievement_id' => $playerAchievement->achievement_id,
             'achieved' => $playerAchievement->achieved,
             'unlock_time' => $playerAchievement->unlock_time?->format('Y-m-d H:i:s'),
+            'stat_value' => $playerAchievement->stat_value,
             'created_at' => $playerAchievement->created_at?->format('Y-m-d H:i:s'),
             'updated_at' => $playerAchievement->updated_at?->format('Y-m-d H:i:s'),
         ];

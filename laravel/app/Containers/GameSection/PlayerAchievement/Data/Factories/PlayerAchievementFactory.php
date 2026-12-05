@@ -23,6 +23,7 @@ class PlayerAchievementFactory extends Factory
             'achievement_id' => Achievement::factory(),
             'achieved' => fake()->boolean(),
             'unlock_time' => fake()->optional()->dateTimeBetween('-2 years'),
+            'stat_value' => fake()->optional()->numberBetween(0, 150000),
         ];
     }
 }

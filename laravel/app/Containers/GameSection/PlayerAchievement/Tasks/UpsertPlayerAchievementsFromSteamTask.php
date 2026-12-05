@@ -49,11 +49,11 @@ class UpsertPlayerAchievementsFromSteamTask extends ParentTask
 
         $catalogImported = false;
         if ($this->achievementRepository->countForGame($game) === 0) {
-            $this->upsertGameAchievementsFromSteamTask->run($game, $language);
+            $this->upsertGameAchievementsFromSteamTask->run($game);
             $catalogImported = true;
         }
 
-        $catalog = $this->achievementRepository->mapBySteamApiName($game);
+        $catalog = $this->achievementRepository->mapBySteamInternalName($game);
         $response = $this->fetchSteamPlayerAchievementsTask->run(
             (int) $game->steam_id,
             $steamUser->steam_id,

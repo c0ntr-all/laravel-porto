@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $achievement_id
  * @property bool $achieved
  * @property Carbon|null $unlock_time
+ * @property int|null $stat_value
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user
@@ -33,6 +34,7 @@ class PlayerAchievement extends Model
         'achievement_id',
         'achieved',
         'unlock_time',
+        'stat_value',
     ];
 
     protected function casts(): array
@@ -42,6 +44,7 @@ class PlayerAchievement extends Model
             'achievement_id' => 'integer',
             'achieved' => 'boolean',
             'unlock_time' => 'datetime',
+            'stat_value' => 'integer',
         ];
     }
 

@@ -19,13 +19,13 @@ class UpdateRequest extends AuthenticatedRequest
         $achievementId = $achievement instanceof Achievement ? $achievement->id : $achievement;
 
         return [
-            'name' => 'sometimes|string|max:255',
-            'description' => 'sometimes|nullable|string|max:20000',
-            'steam_api_name' => [
+            'steam_localized_name' => 'sometimes|string|max:255',
+            'steam_localized_desc' => 'sometimes|nullable|string|max:20000',
+            'steam_internal_name' => [
                 'sometimes',
                 'string',
                 'max:255',
-                Rule::unique('game_achievements', 'steam_api_name')
+                Rule::unique('game_achievements', 'steam_internal_name')
                     ->where(fn ($query) => $query->where('game_id', $gameId))
                     ->ignore($achievementId),
             ],

@@ -16,19 +16,19 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $game_id
- * @property string $name
- * @property string|null $description
- * @property string $steam_api_name
- * @property string|null $icon
- * @property string|null $icon_gray
- * @property bool $hidden
- * @property string|null $player_percent_unlocked
+ * @property string $steam_internal_name
+ * @property string $steam_localized_name
+ * @property string|null $steam_localized_desc
+ * @property string|null $steam_icon
+ * @property string|null $steam_icon_gray
+ * @property bool $steam_hidden
+ * @property string|null $steam_player_percent_unlocked
  * @property int|null $steam_internal_key
- * @property int|null $min_progress
- * @property int|null $max_progress
- * @property int|null $group_id
- * @property bool $archived
- * @property int|null $progress_type
+ * @property int|null $steam_min_progress_int
+ * @property int|null $steam_max_progress_int
+ * @property int|null $steam_groupid
+ * @property bool $steam_archived
+ * @property int|null $steam_progress_type
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Game $game
@@ -42,32 +42,32 @@ class Achievement extends Model
 
     protected $fillable = [
         'game_id',
-        'name',
-        'description',
-        'steam_api_name',
-        'icon',
-        'icon_gray',
-        'hidden',
-        'player_percent_unlocked',
+        'steam_internal_name',
+        'steam_localized_name',
+        'steam_localized_desc',
+        'steam_icon',
+        'steam_icon_gray',
+        'steam_hidden',
+        'steam_player_percent_unlocked',
         'steam_internal_key',
-        'min_progress',
-        'max_progress',
-        'group_id',
-        'archived',
-        'progress_type',
+        'steam_min_progress_int',
+        'steam_max_progress_int',
+        'steam_groupid',
+        'steam_archived',
+        'steam_progress_type',
     ];
 
     protected function casts(): array
     {
         return [
             'game_id' => 'integer',
-            'hidden' => 'boolean',
+            'steam_hidden' => 'boolean',
             'steam_internal_key' => 'integer',
-            'min_progress' => 'integer',
-            'max_progress' => 'integer',
-            'group_id' => 'integer',
-            'archived' => 'boolean',
-            'progress_type' => 'integer',
+            'steam_min_progress_int' => 'integer',
+            'steam_max_progress_int' => 'integer',
+            'steam_groupid' => 'integer',
+            'steam_archived' => 'boolean',
+            'steam_progress_type' => 'integer',
         ];
     }
 

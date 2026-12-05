@@ -16,13 +16,13 @@ class CreateRequest extends AuthenticatedRequest
         $gameId = $game instanceof Game ? $game->id : $game;
 
         return [
-            'name' => 'required|string|max:255',
-            'description' => 'sometimes|nullable|string|max:20000',
-            'steam_api_name' => [
+            'steam_localized_name' => 'required|string|max:255',
+            'steam_localized_desc' => 'sometimes|nullable|string|max:20000',
+            'steam_internal_name' => [
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('game_achievements', 'steam_api_name')->where(
+                Rule::unique('game_achievements', 'steam_internal_name')->where(
                     fn ($query) => $query->where('game_id', $gameId),
                 ),
             ],

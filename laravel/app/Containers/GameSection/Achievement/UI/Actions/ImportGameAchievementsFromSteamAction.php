@@ -28,17 +28,15 @@ class ImportGameAchievementsFromSteamAction extends BaseAction
      *     total: int
      * }
      */
-    public function handle(Game $game, ?string $language = null): array
+    public function handle(Game $game): array
     {
-        return $this->upsertGameAchievementsFromSteamTask->run($game, $language);
+        return $this->upsertGameAchievementsFromSteamTask->run($game);
     }
 
     public function asController(Game $game, ImportRequest $request): JsonResponse
     {
-        $language = $request->validated('language');
-
         try {
-            $result = $this->handle($game, is_string($language) ? $language : null);
+            $result = $this->handle($game);
         } catch (GameMissingSteamIdException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         } catch (SteamWebApiException $exception) {

@@ -9,11 +9,11 @@ use Spatie\LaravelData\Optional;
 
 class AchievementUpdateData extends Data
 {
-    public string|Optional $name;
+    public string|Optional $steam_localized_name;
 
-    public string|Optional|null $description;
+    public string|Optional|null $steam_localized_desc;
 
-    public string|Optional $steam_api_name;
+    public string|Optional $steam_internal_name;
 
     public function __construct() {}
 }

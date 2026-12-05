@@ -10,8 +10,6 @@ class ImportRequest extends AuthenticatedRequest
 {
     public function rules(): array
     {
-        return [
-            'language' => ['sometimes', 'nullable', 'string', 'max:32'],
-        ];
+        return [];
     }
 }

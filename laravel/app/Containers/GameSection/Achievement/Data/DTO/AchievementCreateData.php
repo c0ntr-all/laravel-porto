@@ -8,11 +8,11 @@ use App\Ship\Parents\DTO\Data;
 
 class AchievementCreateData extends Data
 {
-    public string $name;
+    public string $steam_localized_name;
 
-    public ?string $description = null;
+    public ?string $steam_localized_desc = null;
 
-    public string $steam_api_name;
+    public string $steam_internal_name;
 
     public function __construct() {}
 }

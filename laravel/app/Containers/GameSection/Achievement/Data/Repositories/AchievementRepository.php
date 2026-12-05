@@ -20,11 +20,11 @@ class AchievementRepository
     {
         return QueryBuilder::for(Achievement::query()->where('game_id', $game->id))
             ->allowedFilters([
-                AllowedFilter::partial('name'),
-                AllowedFilter::exact('steam_api_name'),
+                AllowedFilter::partial('steam_localized_name'),
+                AllowedFilter::exact('steam_internal_name'),
             ])
-            ->allowedSorts(['name', 'created_at'])
-            ->defaultSort('name')
+            ->allowedSorts(['steam_localized_name', 'created_at'])
+            ->defaultSort('steam_localized_name')
             ->get();
     }
 
@@ -36,21 +36,21 @@ class AchievementRepository
     /**
      * @return \Illuminate\Support\Collection<string, Achievement>
      */
-    public function mapBySteamApiName(Game $game): \Illuminate\Support\Collection
+    public function mapBySteamInternalName(Game $game): \Illuminate\Support\Collection
     {
         return Achievement::query()
             ->where('game_id', $game->id)
             ->get()
-            ->keyBy('steam_api_name');
+            ->keyBy('steam_internal_name');
     }
 
     public function create(Game $game, AchievementCreateData $dto): Achievement
     {
         return Achievement::query()->create([
             'game_id' => $game->id,
-            'name' => $dto->name,
-            'description' => $dto->description,
-            'steam_api_name' => $dto->steam_api_name,
+            'steam_localized_name' => $dto->steam_localized_name,
+            'steam_localized_desc' => $dto->steam_localized_desc,
+            'steam_internal_name' => $dto->steam_internal_name,
         ]);
     }
 
@@ -62,21 +62,21 @@ class AchievementRepository
         $achievement = Achievement::query()->updateOrCreate(
             [
                 'game_id' => $game->id,
-                'steam_api_name' => $dto->internal_name,
+                'steam_internal_name' => $dto->internal_name,
             ],
             [
-                'name' => $dto->localized_name,
-                'description' => $dto->localized_desc,
-                'icon' => $dto->icon,
-                'icon_gray' => $dto->icon_gray,
-                'hidden' => $dto->hidden,
-                'player_percent_unlocked' => $dto->player_percent_unlocked,
+                'steam_localized_name' => $dto->localized_name,
+                'steam_localized_desc' => $dto->localized_desc,
+                'steam_icon' => $dto->icon,
+                'steam_icon_gray' => $dto->icon_gray,
+                'steam_hidden' => $dto->hidden,
+                'steam_player_percent_unlocked' => $dto->player_percent_unlocked,
                 'steam_internal_key' => $dto->internal_key,
-                'min_progress' => $dto->min_progress_int,
-                'max_progress' => $dto->max_progress_int,
-                'group_id' => $dto->groupid,
-                'archived' => $dto->archived,
-                'progress_type' => $dto->progress_type,
+                'steam_min_progress_int' => $dto->min_progress_int,
+                'steam_max_progress_int' => $dto->max_progress_int,
+                'steam_groupid' => $dto->groupid,
+                'steam_archived' => $dto->archived,
+                'steam_progress_type' => $dto->progress_type,
             ],
         );
 

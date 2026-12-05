@@ -17,9 +17,11 @@
           <a :href="artist.image" @click.prevent="showImage = true">
             <img :src="artist.image" :alt="artist.name">
           </a>
-          <q-dialog v-model="showImage">
-            <img :src="artist.image" :alt="artist.name">
-          </q-dialog>
+          <MusicCoverLightbox
+            v-model="showImage"
+            :src="artist.image"
+            :alt="artist.name"
+          />
         </div>
       </div>
       <div class="artist-head__right">
@@ -126,6 +128,7 @@ import MusicArtistTabSimilar from 'src/components/client/Music/MusicArtistTabSim
 import ArtistPageSkeleton from 'src/pages/client/Music/ArtistPageSkeleton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'
+import MusicCoverLightbox from 'src/components/client/Music/MusicCoverLightbox.vue'
 
 const props = defineProps<{
   id: string

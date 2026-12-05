@@ -8,9 +8,7 @@
             <a :href="album?.image" @click.prevent="showImage = true">
               <img :src="album?.image" alt="">
             </a>
-            <q-dialog v-model="showImage">
-              <img :src="album?.image" alt="">
-            </q-dialog>
+            <MusicCoverLightbox v-model="showImage" :src="album?.image" :alt="album?.name" />
           </div>
           <div class="album-head__actions">
             <q-btn @click="addToPlaylist" icon="playlist_add" dense>
@@ -93,6 +91,7 @@ import { ITrack } from 'src/components/client/Music/types'
 import { albumYear } from 'src/utils/albumDate'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
 import MusicFixNoteButton from 'src/components/client/Music/MusicFixNoteButton.vue'
+import MusicCoverLightbox from 'src/components/client/Music/MusicCoverLightbox.vue'
 import { IAlbumType } from 'src/types'
 import { formatTrackArtist, listTrackArtists } from 'src/api/mappers/Music/track.mapper'
 import { normalizeMusicTags } from 'src/api/mappers/Music/tag.mapper'

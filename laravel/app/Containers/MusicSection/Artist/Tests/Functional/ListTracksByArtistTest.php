@@ -64,6 +64,73 @@ class ListTracksByArtistTest extends TestCase
         $this->assertSame([$battery->id], $ids);
     }
 
+    public function test_artist_tracks_follow_album_date_then_track_number(): void
+    {
+        $user = User::factory()->create();
+        $artist = $this->makeArtist($user, 'Metallica', 'F:\\Music\\Metallica\\Order');
+        $older = $this->makeAlbum('Kill Em All', 'F:\\Music\\Metallica\\Kill Em All Order');
+        $newer = $this->makeAlbum('Black Album', 'F:\\Music\\Metallica\\Black Album Order');
+        $older->date = '1983-07-25';
+        $older->save();
+        $newer->date = '1991-08-12';
+        $newer->save();
+        $older->artists()->attach($artist->id);
+        $newer->artists()->attach($artist->id);
+
+        $second = $this->makeTrack($newer, 'Sad But True', 2);
+        $first = $this->makeTrack($newer, 'Enter Sandman', 1);
+        $old = $this->makeTrack($older, 'Whiplash', 1);
+        foreach ([$second, $first, $old] as $track) {
+            $track->artists()->sync([
+                $artist->id => ['is_author' => true, 'role' => TrackArtistRoleEnum::Primary->value],
+            ]);
+        }
+
+        $response = $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/artists/'.$artist->id.'/tracks');
+
+        $response->assertOk();
+        $ids = collect($response->json('data'))->pluck('id')->map(static fn (mixed $id) => (int) $id)->all();
+        $this->assertSame([$first->id, $second->id, $old->id], $ids);
+    }
+
+    public function test_artist_tracks_return_a_cursor_when_another_page_exists(): void
+    {
+        $user = User::factory()->create();
+        $artist = $this->makeArtist($user, 'Metallica', 'F:\\Music\\Metallica\\Pages');
+        $album = $this->makeAlbum('Black Album', 'F:\\Music\\Metallica\\Black Album Pages');
+        $album->date = '1991-08-12';
+        $album->save();
+        $album->artists()->attach($artist->id);
+
+        $tracks = [];
+        for ($number = 1; $number <= 51; $number++) {
+            $track = $this->makeTrack($album, 'Track '.$number, $number);
+            $track->artists()->sync([
+                $artist->id => ['is_author' => true, 'role' => TrackArtistRoleEnum::Primary->value],
+            ]);
+            $tracks[] = $track;
+        }
+
+        $first = $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/artists/'.$artist->id.'/tracks');
+
+        $first->assertOk();
+        $first->assertJsonCount(50, 'data');
+        $first->assertJsonPath('meta.has_more', true);
+        $cursor = $first->json('meta.next_cursor');
+        $this->assertIsString($cursor);
+        $this->assertNotSame('', $cursor);
+
+        $second = $this->actingAs($user, 'api')
+            ->getJson('/api/v1/music/artists/'.$artist->id.'/tracks?'.http_build_query(['cursor' => $cursor]));
+
+        $second->assertOk();
+        $second->assertJsonPath('meta.has_more', false);
+        $ids = collect($second->json('data'))->pluck('id')->map(static fn (mixed $id) => (int) $id)->all();
+        $this->assertSame([$tracks[50]->id], $ids);
+    }
+
     public function test_featured_tracks_are_listed_and_can_be_filtered_by_role(): void
     {
         $user = User::factory()->create();

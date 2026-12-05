@@ -29,18 +29,25 @@
           v-if="typeOptions.length"
           class="artist-albums__filters q-mb-md"
         >
-          <q-select
-            v-model="selectedTypeIds"
-            multiple
-            dense
-            outlined
-            emit-value
-            map-options
-            clearable
-            use-chips
-            :options="typeOptions"
-            label="Типы альбомов"
-          />
+          <button
+            type="button"
+            class="artist-albums__type"
+            :class="{ 'artist-albums__type--active': !selectedTypeIds.length }"
+            @click="selectedTypeIds = []"
+          >
+            All
+          </button>
+          <button
+            v-for="option in typeOptions"
+            :key="option.value"
+            type="button"
+            class="artist-albums__type"
+            :class="{ 'artist-albums__type--active': selectedTypeIds.includes(option.value) }"
+            :aria-pressed="selectedTypeIds.includes(option.value)"
+            @click="toggleType(option.value)"
+          >
+            {{ option.label }}
+          </button>
         </div>
 
         <div
@@ -133,6 +140,12 @@ const typeOptions = computed(() => {
 const resultsEl = ref<HTMLElement | null>(null)
 let resultsAnimation: Animation | null = null
 
+const toggleType = (typeId: string): void => {
+  selectedTypeIds.value = selectedTypeIds.value.includes(typeId)
+    ? selectedTypeIds.value.filter(id => id !== typeId)
+    : [...selectedTypeIds.value, typeId]
+}
+
 const filteredAlbums = computed(() => {
   if (!selectedTypeIds.value.length) {
     return albums.value
@@ -214,7 +227,27 @@ watch(() => props.artistId, (id) => {
   }
 
   &__filters {
-    overflow-x: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__type {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid rgba(108, 95, 252, 0.35);
+    border-radius: 999px;
+    background: #fff;
+    color: #3d3a55;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &--active {
+      border-color: var(--q-primary);
+      background: var(--q-primary);
+      color: #fff;
+    }
   }
 
   &__grid {

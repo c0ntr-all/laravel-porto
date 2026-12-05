@@ -15,17 +15,16 @@
         </template>
       </q-input>
 
-      <MusicTrackRateFilter
-        class="artist-tracks-toolbar__rates"
-        :model-value="catalog.artistTrackListRates"
-        :show-label="false"
-        inline
-        @update:model-value="onRatesChange"
-      />
+      <div class="artist-tracks-toolbar__controls">
+        <MusicTrackRateFilter
+          class="artist-tracks-toolbar__rates"
+          :model-value="catalog.artistTrackListRates"
+          :show-label="false"
+          inline
+          @update:model-value="onRatesChange"
+        />
 
-      <div class="artist-tracks-toolbar__divider" aria-hidden="true" />
-
-      <q-btn-group class="artist-tracks-toolbar__sort" flat>
+        <q-btn-group class="artist-tracks-toolbar__sort" flat>
         <q-btn
           unelevated
           dense
@@ -48,32 +47,41 @@
         >
           <q-tooltip>Rating: high → low</q-tooltip>
         </q-btn>
-      </q-btn-group>
+        </q-btn-group>
+      </div>
     </div>
 
     <MusicTracksListSkeleton v-if="catalog.isArtistTracksLoading"/>
     <q-card v-else class="q-mb-md" flat>
       <q-card-section v-if="catalog.artistTracks.length" class="q-pa-lg">
         <div class="tracks-list">
-          <MusicTrackCard
-            v-for="track in catalog.artistTracks"
-            :key="track.id"
-            :track="track"
-            :actions="trackActions"
-            show-tags
-            @play="playTrack(track)"
-          />
+          <section
+            v-for="group in trackGroups"
+            :key="group.key"
+            class="track-group"
+          >
+            <h3 class="track-group__title">{{ group.title }}</h3>
+            <MusicTrackCard
+              v-for="track in group.tracks"
+              :key="track.id"
+              :track="track"
+              :actions="trackActions"
+              show-tags
+              @play="playTrack(track)"
+            />
+          </section>
         </div>
 
-        <div v-if="catalog.artistTracksHasMore" class="q-mt-md flex justify-center">
-          <q-btn
-            color="primary"
-            outline
-            :loading="catalog.isArtistTracksLoadingMore"
-            @click="loadMore"
-          >
-            Load more
-          </q-btn>
+        <div
+          v-if="catalog.artistTracksHasMore && !catalog.isArtistTracksLoadingMore"
+          ref="sentinel"
+          class="tracks-list-sentinel"
+        />
+        <div
+          v-if="catalog.isArtistTracksLoadingMore"
+          class="flex justify-center q-my-md"
+        >
+          <q-spinner color="primary" size="2em" />
         </div>
       </q-card-section>
 
@@ -96,6 +104,8 @@ import MusicTrackCard from 'src/components/client/Music/MusicTrackCard.vue'
 import MusicTracksListSkeleton from 'src/components/client/Music/MusicTracksListSkeleton.vue'
 import MusicTrackRateFilter from 'src/components/client/Music/MusicTrackRateFilter.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
+import { useScrollSentinel } from 'src/composables/useScrollSentinel'
+import { albumYear } from 'src/utils/albumDate'
 import { ITrack } from 'src/types'
 
 const props = defineProps<{
@@ -116,16 +126,49 @@ const isRateDesc = computed(() => (
   catalog.artistTrackListSortField === 'rate' && catalog.artistTrackListSortDesc
 ))
 
-const loadTracks = (append = false) => {
-  return catalog.getArtistTracks(props.artistId, {
-    append,
-    fallbackArtist: props.artistName
+const trackGroups = computed(() => {
+  const groups: Array<{ key: string, title: string, tracks: ITrack[] }> = []
+  const index = new Map<string, { key: string, title: string, tracks: ITrack[] }>()
+
+  catalog.artistTracks.forEach(track => {
+    const key = track.album?.id ?? 'none'
+    let group = index.get(key)
+    if (!group) {
+      group = { key, title: albumGroupTitle(track), tracks: [] }
+      index.set(key, group)
+      groups.push(group)
+    }
+    group.tracks.push(track)
   })
+
+  return groups
+})
+
+const albumGroupTitle = (track: ITrack): string => {
+  const album = track.album
+  if (!album) {
+    return 'Без альбома'
+  }
+
+  const typeSlug = (album.album_type?.slug || album.album_type?.name || '').toLowerCase()
+  const typeLabel = album.album_type?.label || album.album_type?.name || ''
+  const typeSuffix = typeSlug && typeSlug !== 'studio' && typeLabel ? `(${typeLabel})` : ''
+  const year = albumYear(album.date)
+
+  return year ? `${year} - ${album.name}${typeSuffix}` : `${album.name}${typeSuffix}`
 }
 
-const loadMore = () => {
-  return loadTracks(true)
-}
+const { sentinel } = useScrollSentinel(
+  () => {
+    void catalog.getArtistTracks(props.artistId, {
+      append: true,
+      fallbackArtist: props.artistName
+    })
+  },
+  () => catalog.artistTracksHasMore &&
+    !catalog.isArtistTracksLoading &&
+    !catalog.isArtistTracksLoadingMore
+)
 
 const onRatesChange = (rates: number[]): void => {
   void catalog.getArtistTracks(props.artistId, {
@@ -181,15 +224,15 @@ watch(search, (value) => {
     min-width: 180px;
   }
 
-  &__rates {
-    flex: 1 1 auto;
-    min-width: 0;
+  &__controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
   }
 
-  &__divider {
-    width: 1px;
-    height: 28px;
-    background: rgba(0, 0, 0, 0.12);
+  &__rates {
+    flex: 0 0 auto;
   }
 
   &__sort {
@@ -206,12 +249,8 @@ watch(search, (value) => {
 
 @media (max-width: 599px) {
   .artist-tracks-toolbar {
-    &__divider {
-      display: none;
-    }
-
-    &__sort {
-      margin-left: auto;
+    &__controls {
+      margin-left: 0;
     }
   }
 }
@@ -219,5 +258,24 @@ watch(search, (value) => {
 .tracks-list {
   display: flex;
   flex-direction: column;
+}
+
+.tracks-list-sentinel {
+  width: 100%;
+  height: 1px;
+}
+
+.track-group {
+  & + & {
+    margin-top: 22px;
+  }
+
+  &__title {
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
 }
 </style>

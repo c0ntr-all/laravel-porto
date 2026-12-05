@@ -6,6 +6,7 @@
     >
       <div class="album-card__image">
         <img :src="album.image" :alt="album.name">
+        <span v-if="typeLabel" class="album-card__type">{{ typeLabel }}</span>
       </div>
     </router-link>
     <q-card-section class="album-card__info">
@@ -15,10 +16,7 @@
         </router-link>
       </div>
       <p class="album-card__year">{{ albumYear(album.date) }}</p>
-      <MusicAlbumMetaChips
-        :album-type="album.album_type"
-        :edition="album.edition"
-      />
+      <MusicAlbumMetaChips :edition="album.edition" />
       <div v-if="visibleTags.length" class="album-card__tags q-gutter-xs q-mt-xs">
         <q-chip
           v-for="tag in visibleTags"
@@ -48,6 +46,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { albumYear } from 'src/utils/albumDate'
+import { formatAlbumTypeLabel } from 'src/utils/albumMeta'
 import MusicAlbumMetaChips from 'src/components/client/Music/MusicAlbumMetaChips.vue'
 import { IAlbum } from 'src/types'
 
@@ -56,6 +55,14 @@ const props = defineProps<{
 }>()
 
 const albumPath = computed(() => `/music/albums/${props.album.id}`)
+const typeLabel = computed(() => {
+  const type = props.album.album_type
+  if (!type) {
+    return ''
+  }
+
+  return type.label || formatAlbumTypeLabel(type.name)
+})
 const visibleTags = computed(() => (props.album.tags ?? []).slice(0, 3))
 const hiddenTagsCount = computed(() => Math.max((props.album.tags ?? []).length - 3, 0))
 </script>
@@ -72,6 +79,7 @@ const hiddenTagsCount = computed(() => Math.max((props.album.tags ?? []).length 
   }
 
   &__image {
+    position: relative;
     margin-bottom: 5px;
 
     img, svg {
@@ -80,6 +88,25 @@ const hiddenTagsCount = computed(() => Math.max((props.album.tags ?? []).length 
       height: 200px;
       object-fit: cover;
     }
+  }
+
+  &__type {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: rgba(12, 10, 24, 0.78);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__info {

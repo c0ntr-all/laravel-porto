@@ -20,7 +20,7 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
   const isArtistTracksLoadingMore = ref(false)
   const artistTrackListRates = ref<number[]>([])
   const artistTrackListSearch = ref('')
-  const artistTrackListSortField = ref<TrackSortField>('created_at')
+  const artistTrackListSortField = ref<TrackSortField | null>(null)
   const artistTrackListSortDesc = ref(true)
   const artistTrackListRequest = createListRequest()
 
@@ -128,7 +128,9 @@ export const useMusicCatalogStore = defineStore('musicCatalog', () => {
           cursor: append ? artistTracksCursor.value : null,
           rate: artistTrackListRates.value,
           name: artistTrackListSearch.value || undefined,
-          sort: `${artistTrackListSortDesc.value ? '-' : ''}${artistTrackListSortField.value}`
+          ...(artistTrackListSortField.value
+            ? { sort: `${artistTrackListSortDesc.value ? '-' : ''}${artistTrackListSortField.value}` }
+            : {})
         })
 
         if (!isCurrent()) {

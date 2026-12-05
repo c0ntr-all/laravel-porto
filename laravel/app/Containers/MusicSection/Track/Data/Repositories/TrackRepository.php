@@ -40,13 +40,27 @@ class TrackRepository
      */
     public function listTracksByArtistWithCursor(Artist $artist): CursorPaginator
     {
-        return QueryBuilder::for($artist->tracks())
+        $query = QueryBuilder::for($artist->tracks())
                            ->allowedFilters($this->allowedFilters(withPivotRole: true))
                            ->allowedSorts($this->allowedSorts())
-                           ->with(['tags', 'artists', 'rate', 'album.albumType'])
-                           ->defaultSort('-created_at')
-                           ->orderByDesc('music_tracks.id')
-                           ->cursorPaginate(50);
+                           ->with(['tags', 'artists', 'rate', 'album.albumType']);
+
+        if (request()->filled('sort')) {
+            $query->orderBy('music_tracks.id');
+        } else {
+            $query->leftJoin('music_albums as track_albums', 'track_albums.id', '=', 'music_tracks.album_id')
+                ->select('music_tracks.*')
+                ->addSelect([
+                    'track_albums.date as album_cursor_date',
+                    'track_albums.id as album_cursor_id',
+                ])
+                ->orderByDesc('album_cursor_date')
+                ->orderByDesc('album_cursor_id')
+                ->orderBy('music_tracks.number')
+                ->orderBy('music_tracks.id');
+        }
+
+        return $query->cursorPaginate(50);
     }
 
     public function addTrackToPlaylists(Track $track, array $playlists, array $pivotValues): array

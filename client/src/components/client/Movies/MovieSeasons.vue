@@ -47,8 +47,16 @@
               type="button"
               :icon="season.is_watched ? 'check_circle' : 'check_circle_outline'"
               :loading="movieStore.isWatchPending(`season:${season.id}`)"
-              @click.stop="movieStore.toggleSeasonWatched(season)"
+              @click.stop="onSeasonWatch(season)"
             >
+              <MovieWatchLogMenu
+                :model-value="promptKey === seasonPromptKey(season.id)"
+                :creating="promptCreating && promptKey === seasonPromptKey(season.id)"
+                anchor="bottom right"
+                self="top right"
+                @update:model-value="value => onPromptVisibility(seasonPromptKey(season.id), value)"
+                @yes="confirmPrompt"
+              />
               <q-tooltip>
                 {{ season.is_watched ? 'Снять отметку сезона' : 'Отметить сезон просмотренным' }}
               </q-tooltip>
@@ -102,8 +110,17 @@
                 :icon="episode.is_watched ? 'check_circle' : 'check_circle_outline'"
                 label="Просмотрено"
                 :loading="movieStore.isWatchPending(`episode:${episode.id}`)"
-                @click="movieStore.toggleEpisodeWatched(season, episode.id)"
-              />
+                @click="onEpisodeWatch(season, episode.id)"
+              >
+                <MovieWatchLogMenu
+                  :model-value="promptKey === episodePromptKey(episode.id)"
+                  :creating="promptCreating && promptKey === episodePromptKey(episode.id)"
+                  anchor="bottom left"
+                  self="top left"
+                  @update:model-value="value => onPromptVisibility(episodePromptKey(episode.id), value)"
+                  @yes="confirmPrompt"
+                />
+              </q-btn>
             </div>
           </div>
         </div>
@@ -113,16 +130,133 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useMovieStore } from 'src/stores/modules/movieStore'
 import {
   episodeStillUrl,
   seasonPosterUrl
 } from 'src/api/mappers/Movie/movie.mapper'
+import { getCurrentDateTime } from 'src/utils/datetime'
+import {
+  createMovieWatchPost,
+  IMovieWatchLogTarget
+} from 'src/utils/LifeLog/movieWatchPost'
 import { seasonEpisodesTotal, seasonWatchedCount } from 'src/utils/movieSeasons'
 import { IMovieEpisode, IMovieSeason } from 'src/types/Movie'
+import MovieWatchLogMenu from 'src/components/client/Movies/MovieWatchLogMenu.vue'
 
 const movieStore = useMovieStore()
+const promptKey = ref<string | null>(null)
+const promptCreating = ref(false)
+const promptTarget = ref<IMovieWatchLogTarget | null>(null)
+
+function seasonPromptKey(id: string): string {
+  return `season:${id}`
+}
+
+function episodePromptKey(id: string): string {
+  return `episode:${id}`
+}
+
+function onPromptVisibility(key: string, value: boolean): void {
+  if (promptCreating.value) {
+    return
+  }
+
+  if (!value && promptKey.value === key) {
+    promptKey.value = null
+    promptTarget.value = null
+  }
+}
+
+async function confirmPrompt(): Promise<void> {
+  const target = promptTarget.value
+
+  if (!target || promptCreating.value) {
+    return
+  }
+
+  promptCreating.value = true
+
+  try {
+    await createMovieWatchPost(target)
+    promptTarget.value = null
+    promptKey.value = null
+  } catch {
+    // Ошибка уже показана в store
+  } finally {
+    promptCreating.value = false
+  }
+}
+
+async function onSeasonWatch(season: IMovieSeason): Promise<void> {
+  if (promptCreating.value) {
+    return
+  }
+
+  const key = seasonPromptKey(season.id)
+
+  if (promptKey.value === key) {
+    promptKey.value = null
+    promptTarget.value = null
+  }
+
+  const marking = !season.is_watched
+  const datetime = getCurrentDateTime()
+
+  await movieStore.toggleSeasonWatched(season)
+
+  const movie = movieStore.movie
+  const current = movie?.seasons.find(item => item.id === season.id)
+
+  if (!marking || !movie || !current?.is_watched) {
+    return
+  }
+
+  promptTarget.value = {
+    kind: 'season',
+    movie,
+    season: current,
+    datetime
+  }
+  promptKey.value = key
+}
+
+async function onEpisodeWatch(season: IMovieSeason, episodeId: string): Promise<void> {
+  if (promptCreating.value) {
+    return
+  }
+
+  const key = episodePromptKey(episodeId)
+
+  if (promptKey.value === key) {
+    promptKey.value = null
+    promptTarget.value = null
+  }
+
+  const episode = season.episodes.find(item => item.id === episodeId)
+  const marking = Boolean(episode && !episode.is_watched)
+  const datetime = getCurrentDateTime()
+
+  await movieStore.toggleEpisodeWatched(season, episodeId)
+
+  const movie = movieStore.movie
+  const currentSeason = movie?.seasons.find(item => item.id === season.id)
+  const currentEpisode = currentSeason?.episodes.find(item => item.id === episodeId)
+
+  if (!marking || !movie || !currentSeason || !currentEpisode?.is_watched) {
+    return
+  }
+
+  promptTarget.value = {
+    kind: 'episode',
+    movie,
+    season: currentSeason,
+    episode: currentEpisode,
+    datetime
+  }
+  promptKey.value = key
+}
 
 const seasons = computed(() => movieStore.movie?.seasons ?? [])
 

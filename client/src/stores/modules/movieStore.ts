@@ -8,7 +8,7 @@ import {
   mapMovieSeasonResponse,
   mapMoviesResponse
 } from 'src/api/mappers/Movie/movie.mapper'
-import { handleApiError } from 'src/utils/jsonapi'
+import { handleApiError, handleApiSuccess } from 'src/utils/jsonapi'
 import { createListRequest, mergeCursorPage, withListRequest } from 'src/utils/listRequest'
 import { MovieTypeEnum } from 'src/enums/Movie/MovieTypeEnum'
 import { IMovie, IMovieCredit, IMovieFolder, IMovieSeason } from 'src/types/Movie'
@@ -37,6 +37,7 @@ export const useMovieStore = defineStore('movies', () => {
   const listYears = ref<number[]>([])
   const listSort = ref<string | null>(null)
   const pendingWatchKeys = ref<string[]>([])
+  const isMovieRating = ref(false)
 
   const listRequest = createListRequest()
   let creditsMovieId: string | null = null
@@ -178,6 +179,81 @@ export const useMovieStore = defineStore('movies', () => {
     }
   }
 
+  function setMovieUserRating(movieId: string, userRating: number | null): void {
+    movies.value = movies.value.map(item => (
+      item.id === movieId ? { ...item, user_rating: userRating } : item
+    ))
+
+    if (movie.value?.id === movieId) {
+      movie.value = { ...movie.value, user_rating: userRating }
+    }
+  }
+
+  async function rateMovie(movieId: string, rate: number): Promise<boolean> {
+    const current = movie.value?.id === movieId
+      ? movie.value.user_rating
+      : movies.value.find(item => item.id === movieId)?.user_rating ?? null
+
+    if (isMovieRating.value) {
+      return false
+    }
+
+    isMovieRating.value = true
+    setMovieUserRating(movieId, rate)
+
+    try {
+      const response = await movieApi.rateMovie(movieId, rate)
+      handleApiSuccess(response)
+
+      return true
+    } catch (error) {
+      setMovieUserRating(movieId, current ?? null)
+      handleApiError(error)
+
+      return false
+    } finally {
+      isMovieRating.value = false
+    }
+  }
+
+  async function clearMovieRating(movieId: string): Promise<boolean> {
+    const current = movie.value?.id === movieId
+      ? movie.value.user_rating
+      : movies.value.find(item => item.id === movieId)?.user_rating ?? null
+
+    if (isMovieRating.value) {
+      return false
+    }
+
+    isMovieRating.value = true
+    setMovieUserRating(movieId, null)
+
+    try {
+      const response = await movieApi.clearMovieRating(movieId)
+      handleApiSuccess(response)
+
+      return true
+    } catch (error) {
+      setMovieUserRating(movieId, current ?? null)
+      handleApiError(error)
+
+      return false
+    } finally {
+      isMovieRating.value = false
+    }
+  }
+
+  function applyWatchedSeasons(movieId: string, seasonIds: string[]): void {
+    if (movie.value?.id !== movieId || !seasonIds.length) {
+      return
+    }
+
+    const ids = new Set(seasonIds)
+    patchMovieSeasons(movie.value.seasons.map(season => (
+      ids.has(season.id) ? withSeasonWatched(season, true) : season
+    )))
+  }
+
   function setMovieFolderMembership(movieId: string, folder: IMovieFolder, present: boolean): void {
     movies.value = movies.value.map(item => (
       item.id === movieId ? withFolderMembership(item, folder, present) : item
@@ -260,6 +336,7 @@ export const useMovieStore = defineStore('movies', () => {
     isMoviesLoadingMore,
     isMovieLoading,
     isMovieCreditsLoading,
+    isMovieRating,
     listTitle,
     listType,
     listGenreIds,
@@ -269,6 +346,9 @@ export const useMovieStore = defineStore('movies', () => {
     getMovies,
     getMovie,
     getMovieCredits,
+    rateMovie,
+    clearMovieRating,
+    applyWatchedSeasons,
     setMovieFolderMembership,
     toggleSeasonWatched,
     toggleEpisodeWatched

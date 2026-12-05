@@ -46,6 +46,18 @@ function asStrings(value: unknown): string[] {
     .filter(Boolean)
 }
 
+function toUserRating(value: unknown): number | null {
+  const parsed = toNullableNumber(value)
+
+  if (parsed == null) {
+    return null
+  }
+
+  const rating = Math.round(parsed)
+
+  return rating >= 1 && rating <= 10 ? rating : null
+}
+
 function toNullableNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null
@@ -102,6 +114,7 @@ export function normalizeMovie(raw: Record<string, unknown>): IMovie {
     cover: toNullableString(raw.cover),
     embed_link: toNullableString(raw.embed_link),
     kp_rating: toNullableNumber(raw.kp_rating),
+    user_rating: toUserRating(raw.user_rating),
     kp_img: toNullableString(raw.kp_img),
     kp_imported_at: toNullableString(raw.kp_imported_at),
     created_at: toNullableString(raw.created_at),

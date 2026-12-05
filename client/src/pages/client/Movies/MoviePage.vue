@@ -41,25 +41,11 @@
 
       <div class="movie-page__main">
         <h1 class="movie-page__title">{{ movieStore.movie.title }}</h1>
-        <q-btn
-          class="movie-page__watchlist"
-          flat
-          no-caps
-          dense
-          type="button"
-          padding="2px 8px 2px 0"
-          :aria-pressed="inWatchlist"
-          :loading="watchlistPending"
-          @click="toggleWatchlist"
-        >
-          <q-icon
-            class="movie-page__watchlist-icon"
-            :class="{ 'movie-page__watchlist-icon--active': inWatchlist }"
-            name="bookmark"
-            size="20px"
-          />
-          <span>Буду смотреть</span>
-        </q-btn>
+        <MovieFolderActions
+          class="movie-page__folders"
+          variant="page"
+          :movie="movieStore.movie"
+        />
         <div class="movie-page__meta">
           <q-chip color="primary" text-color="white" dense>
             {{ typeLabel }}
@@ -114,7 +100,13 @@
       </div>
 
       <aside class="movie-page__aside">
-        <MovieRatingPanel :rating="movieStore.movie.kp_rating" />
+        <MovieRatingPanel
+          :rating="movieStore.movie.kp_rating"
+          :user-rating="movieStore.movie.user_rating"
+          :saving="movieStore.isMovieRating"
+          @rate="onRate"
+          @clear="onClearRating"
+        />
         <MovieActorsSidebar
           v-if="hasActors"
           :movie-id="movieStore.movie.id"
@@ -144,7 +136,6 @@ import { computed, watch } from 'vue'
 import { useMovieStore } from 'src/stores/modules/movieStore'
 import { useMovieFolderStore } from 'src/stores/modules/movieFolderStore'
 import { MOVIE_TYPE_LABELS } from 'src/enums/Movie/MovieTypeEnum'
-import { SystemMovieFolderEnum } from 'src/enums/Movie/SystemMovieFolderEnum'
 import { moviePosterUrl } from 'src/api/mappers/Movie/movie.mapper'
 import { movieActorCredits } from 'src/utils/movieCredits'
 import { kinopoiskMovieUrl } from 'src/utils/kinopoisk'
@@ -152,6 +143,7 @@ import AppBackButton from 'src/components/default/AppBackButton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import MovieActorsSidebar from 'src/components/client/Movies/MovieActorsSidebar.vue'
 import MovieCrewSection from 'src/components/client/Movies/MovieCrewSection.vue'
+import MovieFolderActions from 'src/components/client/Movies/MovieFolderActions.vue'
 import MovieRatingPanel from 'src/components/client/Movies/MovieRatingPanel.vue'
 import MovieSeasons from 'src/components/client/Movies/MovieSeasons.vue'
 import MovieWatchHistory from 'src/components/client/Movies/MovieWatchHistory.vue'
@@ -169,21 +161,6 @@ const poster = computed(() => (
 const typeLabel = computed(() => (
   movieStore.movie ? MOVIE_TYPE_LABELS[movieStore.movie.type] : ''
 ))
-const inWatchlist = computed(() => (
-  movieStore.movie
-    ? folderStore.isMovieInFolder(movieStore.movie, SystemMovieFolderEnum.WATCHLIST)
-    : false
-))
-const watchlistPending = computed(() => {
-  const movie = movieStore.movie
-  const folder = folderStore.folderBySlug(SystemMovieFolderEnum.WATCHLIST)
-
-  if (!movie || !folder) {
-    return false
-  }
-
-  return folderStore.isPending(movie.id, folder.id)
-})
 const countriesLabel = computed(() => (
   movieStore.movie?.countries.map(country => country.name).filter(Boolean).join(', ') ?? ''
 ))
@@ -223,14 +200,24 @@ function httpUrl(value: string | null | undefined): string | null {
   }
 }
 
-async function toggleWatchlist(): Promise<void> {
+async function onRate(value: number): Promise<void> {
   const movie = movieStore.movie
 
-  if (!movie) {
+  if (!movie || movieStore.isMovieRating) {
     return
   }
 
-  await folderStore.toggleMovieFolder(movie, SystemMovieFolderEnum.WATCHLIST)
+  await movieStore.rateMovie(movie.id, value)
+}
+
+async function onClearRating(): Promise<void> {
+  const movie = movieStore.movie
+
+  if (!movie || movieStore.isMovieRating) {
+    return
+  }
+
+  await movieStore.clearMovieRating(movie.id)
 }
 
 watch(
@@ -284,23 +271,8 @@ watch(
     color: #282f53;
   }
 
-  &__watchlist {
+  &__folders {
     margin: 0 0 0.85rem;
-    color: #282f53;
-    font-size: 15px;
-    font-weight: 600;
-
-    :deep(.q-btn__content) {
-      gap: 6px;
-    }
-  }
-
-  &__watchlist-icon {
-    color: #9aa0b8;
-
-    &--active {
-      color: $primary;
-    }
   }
 
   &__meta {

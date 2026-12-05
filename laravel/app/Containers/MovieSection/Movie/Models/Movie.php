@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +47,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read Collection<int, Season> $seasons
  * @property-read Collection<int, Episode> $episodes
  * @property-read Collection<int, MoviePersonCredit> $credits
+ * @property-read MovieRate|null $userRate
  * @property-read int $actors_count
  */
 class Movie extends Model
@@ -148,6 +150,20 @@ class Movie extends Model
         )
             ->withPivot(['added_at'])
             ->withTimestamps();
+    }
+
+    public function userRate(): HasOne
+    {
+        $relation = $this->hasOne(MovieRate::class, 'movie_id');
+        $userId = auth()->id();
+
+        if ($userId === null) {
+            $relation->whereRaw('1 = 0');
+        } else {
+            $relation->where($relation->getRelated()->getTable().'.user_id', $userId);
+        }
+
+        return $relation;
     }
 
     public function seasons(): HasMany

@@ -187,6 +187,7 @@ const displayMovie = computed((): IMovie => {
     cover: null,
     embed_link: null,
     kp_rating: null,
+    user_rating: null,
     kp_img: null,
     kp_imported_at: null,
     created_at: null,

@@ -23,6 +23,7 @@ class GetMovieAction extends BaseAction
             'genres',
             'countries',
             'folders' => Movie::constrainFoldersToCurrentUser(),
+            'userRate',
         ]);
 
         if (
@@ -62,7 +63,7 @@ class GetMovieAction extends BaseAction
         $movie->setRelation(
             'credits',
             $previewIds->isEmpty()
-                ? $movie->credits()->newCollection()
+                ? $movie->credits()->getRelated()->newCollection()
                 : $movie->credits()
                     ->with(['person', 'profession'])
                     ->whereIn('id', $previewIds)

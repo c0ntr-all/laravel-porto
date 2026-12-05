@@ -36,6 +36,7 @@ class MovieTransformer extends TransformerAbstract
             'img' => $this->mapImg($movie),
             'embed_link' => $movie->embed_link,
             'kp_rating' => $movie->kp_rating !== null ? (float) $movie->kp_rating : null,
+            'user_rating' => $this->mapUserRating($movie),
             'kp_img' => $movie->kp_img,
             'kp_imported_at' => $movie->kp_imported_at?->format('Y-m-d H:i:s'),
             'created_at' => $movie->created_at?->format('Y-m-d H:i:s'),
@@ -72,6 +73,15 @@ class MovieTransformer extends TransformerAbstract
         ]);
 
         return $this->collection($movie->seasons, new SeasonTransformer(), ContainerAliasEnum::MOVIE_SEASON->value);
+    }
+
+    private function mapUserRating(Movie $movie): ?int
+    {
+        if (!$movie->relationLoaded('userRate') || $movie->userRate === null) {
+            return null;
+        }
+
+        return (int) $movie->userRate->rate;
     }
 
     private function mapImg(Movie $movie): ?string

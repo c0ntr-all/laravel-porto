@@ -67,6 +67,18 @@ export const movieApi = {
     return response.data
   },
 
+  async rateMovie(id: string, rate: number): Promise<IJsonApiResponse> {
+    const response = await api.post(`v1/movie/movies/${id}/rate`, { rate })
+
+    return response.data
+  },
+
+  async clearMovieRating(id: string): Promise<IJsonApiResponse> {
+    const response = await api.delete(`v1/movie/movies/${id}/rate`)
+
+    return response.data
+  },
+
   async getMovieCredits(id: string): Promise<IJsonApiResponse> {
     const response = await api.get(`v1/movie/movies/${id}/credits`)
 

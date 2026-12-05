@@ -25,6 +25,7 @@ class MovieRepository
                 'genres',
                 'countries',
                 'folders' => Movie::constrainFoldersToCurrentUser(),
+                'userRate',
             ])
             ->defaultSort('-created_at')
             ->orderByDesc('id')

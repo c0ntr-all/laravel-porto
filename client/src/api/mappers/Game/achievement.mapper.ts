@@ -22,6 +22,7 @@ export function normalizeGameAchievement(raw: Record<string, unknown>): IGameAch
     steam_localized_name: String(raw.steam_localized_name ?? ''),
     steam_localized_desc: toNullableString(raw.steam_localized_desc),
     steam_icon: toNullableString(raw.steam_icon),
+    steam_icon_gray: toNullableString(raw.steam_icon_gray),
     steam_hidden: toBoolean(raw.steam_hidden),
     steam_player_percent_unlocked: toNullableString(raw.steam_player_percent_unlocked)
   }

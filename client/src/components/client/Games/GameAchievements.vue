@@ -62,7 +62,7 @@
 import { computed, watch } from 'vue'
 import { useGameAchievementStore } from 'src/stores/modules/gameAchievementStore'
 import { IGameAchievement } from 'src/types/Game'
-import { formatAchievementPercent, steamAchievementIconUrl } from 'src/utils/game'
+import { achievementUnlockPercent, formatAchievementPercent, steamAchievementIconUrl } from 'src/utils/game'
 
 const props = defineProps<{
   gameId: string
@@ -84,13 +84,20 @@ const items = computed(() => {
     return []
   }
 
-  return [...achievementStore.achievements].sort((left, right) => (
-    left.steam_localized_name.localeCompare(right.steam_localized_name, 'ru', { sensitivity: 'base' })
-  ))
+  return [...achievementStore.achievements].sort((left, right) => {
+    const byPercent = achievementUnlockPercent(right.steam_player_percent_unlocked) -
+      achievementUnlockPercent(left.steam_player_percent_unlocked)
+
+    if (byPercent !== 0) {
+      return byPercent
+    }
+
+    return left.steam_localized_name.localeCompare(right.steam_localized_name, 'ru', { sensitivity: 'base' })
+  })
 })
 
 function iconUrl(item: IGameAchievement): string | null {
-  return steamAchievementIconUrl(props.steamId, item.steam_icon)
+  return steamAchievementIconUrl(props.steamId, item.steam_icon_gray)
 }
 
 function percent(item: IGameAchievement): string {

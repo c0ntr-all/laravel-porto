@@ -80,34 +80,50 @@
               <span v-if="item.steam_id"> · Steam {{ item.steam_id }}</span>
             </q-item-label>
           </q-item-section>
-          <q-item-section side top>
+          <q-item-section side>
             <div class="game-row__actions">
               <q-btn
-                label="Редактирование"
+                class="game-row__open"
+                icon="open_in_new"
+                label="Перейти на страницу игры"
                 color="primary"
                 unelevated
                 dense
                 no-caps
-                @click="openEdit(item)"
+                :to="{ name: 'game', params: { id: item.id } }"
               />
               <q-btn
-                label="Реимпорт"
+                icon="edit"
                 color="primary"
-                outline
+                flat
+                round
                 dense
-                no-caps
+                @click="openEdit(item)"
+              >
+                <q-tooltip>Редактирование</q-tooltip>
+              </q-btn>
+              <q-btn
+                icon="cloud_sync"
+                color="primary"
+                flat
+                round
+                dense
                 :disable="!item.steam_id || importStore.isImporting"
                 @click="openReimport(item)"
-              />
+              >
+                <q-tooltip>Реимпорт</q-tooltip>
+              </q-btn>
               <q-btn
-                label="Удаление"
+                icon="delete"
                 color="negative"
-                outline
+                flat
+                round
                 dense
-                no-caps
                 :disable="gameStore.isSaving"
                 @click="openDelete(item)"
-              />
+              >
+                <q-tooltip>Удаление</q-tooltip>
+              </q-btn>
             </div>
           </q-item-section>
         </q-item>
@@ -299,12 +315,14 @@ onMounted(() => {
 
   &__actions {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: 6px;
+  }
 
-    .q-btn {
-      min-width: 148px;
-    }
+  &__open {
+    margin-right: 4px;
   }
 }
 
@@ -314,12 +332,6 @@ onMounted(() => {
 }
 
 @media (max-width: 700px) {
-  .game-row__actions {
-    .q-btn {
-      min-width: 0;
-    }
-  }
-
   .game-dialog {
     min-width: 0;
   }

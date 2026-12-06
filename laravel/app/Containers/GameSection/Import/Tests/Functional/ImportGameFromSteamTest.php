@@ -8,10 +8,12 @@ use App\Containers\AppSection\User\Models\User;
 use App\Containers\GameSection\Achievement\Models\Achievement;
 use App\Containers\GameSection\Game\Models\Game;
 use App\Containers\GameSection\Import\Enums\GameImportStatusEnum;
+use App\Containers\GameSection\Import\Jobs\ImportGameFromSteamJob;
 use App\Containers\GameSection\Import\Models\GameImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -37,6 +39,22 @@ class ImportGameFromSteamTest extends TestCase
     public function test_guest_cannot_import_game(): void
     {
         $this->postJson('/api/v1/games/imports', ['steam_id' => 892970])->assertUnauthorized();
+    }
+
+    public function test_import_is_queued_and_returns_pending(): void
+    {
+        Queue::fake();
+
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/games/imports', ['steam_id' => 220])
+            ->assertStatus(202)
+            ->assertJsonPath('data.attributes.status', GameImportStatusEnum::Pending->value)
+            ->assertJsonPath('data.attributes.steam_id', 220)
+            ->assertJsonPath('meta.message', 'Game import started.');
+
+        Queue::assertPushed(ImportGameFromSteamJob::class, function (ImportGameFromSteamJob $job): bool {
+            return GameImport::query()->whereKey($job->importId)->where('steam_id', 220)->exists();
+        });
     }
 
     public function test_imports_game_from_store_page_and_updates_it_on_repeat(): void

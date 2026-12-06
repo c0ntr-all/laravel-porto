@@ -43,17 +43,15 @@ class UpsertGameAchievementsFromSteamTask extends ParentTask
 
         foreach ($response->achievements as $dto) {
             $result = $this->achievementRepository->upsertFromSteam($game, $dto);
-            $achievement = $this->persistAchievementImagesTask->run(
-                $result['achievement'],
-                (int) $game->steam_id,
-            );
-            $achievements->push($achievement);
+            $achievements->push($result['achievement']);
             if ($result['was_created']) {
                 $created++;
             } else {
                 $updated++;
             }
         }
+
+        $this->persistAchievementImagesTask->runMany($achievements, (int) $game->steam_id);
 
         return [
             'achievements' => $achievements,

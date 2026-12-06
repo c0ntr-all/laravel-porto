@@ -8,7 +8,7 @@ export const gameImportApi = {
     const response = await api.post(
       'v1/games/imports',
       { steam_id: steamId },
-      { timeout: 120000 }
+      { timeout: 30000 }
     )
 
     return response.data
@@ -28,6 +28,16 @@ export const gameImportApi = {
         }
       }
     )
+
+    return response.data
+  },
+
+  async getImport(id: string): Promise<IJsonApiResponse> {
+    const response = await api.get(`v1/games/imports/${id}`, {
+      params: {
+        include: 'game'
+      }
+    })
 
     return response.data
   }

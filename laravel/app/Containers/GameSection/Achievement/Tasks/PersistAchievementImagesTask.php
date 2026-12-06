@@ -7,83 +7,159 @@ namespace App\Containers\GameSection\Achievement\Tasks;
 use App\Containers\GameSection\Achievement\Models\Achievement;
 use App\Containers\GameSection\Achievement\Support\AchievementImagePath;
 use App\Containers\GameSection\Steam\Support\SteamAchievementIconUrl;
-use App\Ship\Data\DTO\PersistRemoteImageData;
+use App\Ship\Helpers\ImageUpload;
 use App\Ship\Parents\Tasks\Task as ParentTask;
-use App\Ship\Tasks\PersistRemoteImageTask;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class PersistAchievementImagesTask extends ParentTask
 {
+    private const CHUNK_SIZE = 16;
+
     /**
-     * @var array<int, array<string, string>>
+     * @param  iterable<int, Achievement>  $achievements
      */
-    private array $savedByFilename = [];
-
-    public function __construct(
-        private readonly PersistRemoteImageTask $persistRemoteImageTask,
-    ) {}
-
-    public function run(Achievement $achievement, int $appId): Achievement
+    public function runMany(iterable $achievements, int $appId): void
     {
-        $icon = $this->persist($appId, (int) $achievement->game_id, $achievement->steam_icon);
-        $gray = $this->persist($appId, (int) $achievement->game_id, $achievement->steam_icon_gray);
+        /** @var array<string, list<array{0: Achievement, 1: string}>> $fieldsByFile */
+        $fieldsByFile = [];
+        $gameId = null;
 
-        if ($icon === $achievement->steam_icon && $gray === $achievement->steam_icon_gray) {
-            return $achievement;
+        foreach ($achievements as $achievement) {
+            $gameId ??= (int) $achievement->game_id;
+
+            foreach (['steam_icon', 'steam_icon_gray'] as $field) {
+                $filename = $this->downloadableFilename($achievement->{$field});
+                if ($filename === null) {
+                    continue;
+                }
+
+                $fieldsByFile[$filename][] = [$achievement, $field];
+            }
         }
 
-        $achievement->steam_icon = $icon;
-        $achievement->steam_icon_gray = $gray;
-        $achievement->save();
+        if ($fieldsByFile === [] || $gameId === null) {
+            return;
+        }
 
-        return $achievement->refresh();
+        $paths = $this->download($appId, $gameId, array_keys($fieldsByFile));
+        $dirty = [];
+
+        foreach ($fieldsByFile as $filename => $usages) {
+            $path = $paths[$filename] ?? null;
+            if ($path === null) {
+                continue;
+            }
+
+            foreach ($usages as [$achievement, $field]) {
+                $achievement->{$field} = $path;
+                $dirty[spl_object_id($achievement)] = $achievement;
+            }
+        }
+
+        foreach ($dirty as $achievement) {
+            $achievement->save();
+        }
     }
 
-    private function persist(int $appId, int $gameId, ?string $filename): ?string
+    private function downloadableFilename(mixed $value): ?string
     {
-        if (!is_string($filename)) {
+        if (!is_string($value)) {
             return null;
         }
 
-        $filename = trim($filename);
-        if ($filename === '') {
+        $filename = trim($value);
+        if ($filename === '' || str_contains($filename, '/') || str_contains($filename, '\\')) {
             return null;
         }
 
-        if (str_contains($filename, '/')) {
-            return $filename;
+        if (SteamAchievementIconUrl::fromFilename(1, $filename) === null) {
+            return null;
         }
 
-        if (isset($this->savedByFilename[$gameId][$filename])) {
-            return $this->savedByFilename[$gameId][$filename];
+        return $filename;
+    }
+
+    /**
+     * @param  list<string>  $filenames
+     * @return array<string, string>
+     */
+    private function download(int $appId, int $gameId, array $filenames): array
+    {
+        $urls = [];
+        foreach ($filenames as $filename) {
+            $url = SteamAchievementIconUrl::fromFilename($appId, $filename);
+            if ($url !== null) {
+                $urls[$filename] = $url;
+            }
         }
 
-        $url = SteamAchievementIconUrl::fromFilename($appId, $filename);
-        if ($url === null) {
-            return $filename;
+        $saved = [];
+        foreach (array_chunk($urls, self::CHUNK_SIZE, true) as $chunk) {
+            try {
+                $responses = Http::pool(function (Pool $pool) use ($chunk): array {
+                    $requests = [];
+                    foreach ($chunk as $filename => $url) {
+                        $requests[$filename] = $pool->as($filename)
+                            ->withHeaders([
+                                'User-Agent' => 'Mozilla/5.0 (compatible; HomePortal/1.0)',
+                                'Accept' => 'image/*,*/*;q=0.8',
+                            ])
+                            ->withOptions(['verify' => false])
+                            ->timeout(15)
+                            ->connectTimeout(5)
+                            ->get($url);
+                    }
+
+                    return $requests;
+                });
+            } catch (Throwable $exception) {
+                Log::warning('game.achievement_image.import_failed', [
+                    'game_id' => $gameId,
+                    'app_id' => $appId,
+                    'error' => $exception->getMessage(),
+                ]);
+
+                continue;
+            }
+
+            foreach ($chunk as $filename => $url) {
+                $response = $responses[$filename] ?? null;
+                if (!$response instanceof Response || !$response->successful() || $response->body() === '') {
+                    Log::warning('game.achievement_image.import_failed', [
+                        'game_id' => $gameId,
+                        'app_id' => $appId,
+                        'filename' => $filename,
+                        'url' => $url,
+                        'error' => $response instanceof Response
+                            ? 'HTTP '.$response->status()
+                            : 'Achievement icon request failed.',
+                    ]);
+
+                    continue;
+                }
+
+                try {
+                    $saved[$filename] = ImageUpload::make(
+                        $filename,
+                        AchievementImagePath::directory($gameId),
+                        AchievementImagePath::DISK,
+                    )->upload($response->body());
+                } catch (Throwable $exception) {
+                    Log::warning('game.achievement_image.import_failed', [
+                        'game_id' => $gameId,
+                        'app_id' => $appId,
+                        'filename' => $filename,
+                        'url' => $url,
+                        'error' => $exception->getMessage(),
+                    ]);
+                }
+            }
         }
 
-        try {
-            $path = $this->persistRemoteImageTask->run(PersistRemoteImageData::from([
-                'url' => $url,
-                'directory' => AchievementImagePath::directory($gameId),
-                'disk' => AchievementImagePath::DISK,
-                'filename' => $filename,
-            ]));
-            $this->savedByFilename[$gameId][$filename] = $path;
-
-            return $path;
-        } catch (Throwable $exception) {
-            Log::warning('game.achievement_image.import_failed', [
-                'game_id' => $gameId,
-                'app_id' => $appId,
-                'filename' => $filename,
-                'url' => $url,
-                'error' => $exception->getMessage(),
-            ]);
-
-            return $filename;
-        }
+        return $saved;
     }
 }

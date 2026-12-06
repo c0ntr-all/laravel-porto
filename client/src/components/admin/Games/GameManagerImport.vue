@@ -121,6 +121,13 @@
                 target="_blank"
                 rel="noopener noreferrer"
               />
+              <router-link
+                v-if="gamePageId(item)"
+                class="import-row__page-link"
+                :to="{ name: 'game', params: { id: gamePageId(item) || '' } }"
+              >
+                Перейти на страницу игры
+              </router-link>
             </div>
           </q-item-section>
         </q-item>
@@ -192,6 +199,18 @@ function steamLink(item: IGameImport): string | null {
   return steamStoreUrl(item.steam_id)
 }
 
+function gamePageId(item: IGameImport): string | null {
+  if (item.game?.id) {
+    return item.game.id
+  }
+
+  if (item.game_id == null) {
+    return null
+  }
+
+  return String(item.game_id)
+}
+
 async function submit(): Promise<void> {
   const isValid = await steamInputRef.value?.validate()
   const steamId = parseSteamId(steamInput.value)
@@ -247,6 +266,18 @@ onMounted(() => {
     width: 100%;
     height: 100%;
     color: #9aa0b8;
+  }
+
+  &__page-link {
+    color: $primary;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 }
 

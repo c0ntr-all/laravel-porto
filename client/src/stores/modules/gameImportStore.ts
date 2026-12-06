@@ -4,7 +4,7 @@ import { AxiosError } from 'axios'
 import { Notify } from 'quasar'
 import { gameImportApi } from 'src/api/requests/gameImportApi'
 import { mapGameImportResponse, mapGameImportsResponse } from 'src/api/mappers/Game/game.mapper'
-import { extractCursorFromResponse, handleApiSuccess, hasMoreFromResponse } from 'src/utils/jsonapi'
+import { extractCursorFromResponse, hasMoreFromResponse } from 'src/utils/jsonapi'
 import { mergeById } from 'src/utils/collection'
 import { notifyGameApiError } from 'src/utils/game'
 import { useGameAdminStore } from 'src/stores/modules/gameAdminStore'
@@ -105,16 +105,62 @@ export const useGameImportStore = defineStore('gameImports', () => {
     }
   }
 
+  async function waitForImport(id: string): Promise<IGameImport> {
+    const deadline = Date.now() + 90000
+
+    while (Date.now() < deadline) {
+      await new Promise(resolve => {
+        setTimeout(resolve, 1000)
+      })
+
+      const response = await gameImportApi.getImport(id)
+      const mapped = mapGameImportResponse(response)
+      upsertImport(mapped)
+
+      if (mapped.status !== GameImportStatusEnum.PENDING) {
+        return mapped
+      }
+    }
+
+    const current = imports.value.find(item => item.id === id)
+    if (current) {
+      return current
+    }
+
+    throw new Error('Game import is still running.')
+  }
+
   async function importFromSteam(steamId: number): Promise<IGameImport | null> {
     isImporting.value = true
 
     try {
       const response = await gameImportApi.importGame(steamId)
-      const mapped = mapGameImportResponse(response)
+      let mapped = mapGameImportResponse(response)
 
       upsertImport(mapped)
+
+      if (mapped.status === GameImportStatusEnum.PENDING) {
+        mapped = await waitForImport(mapped.id)
+      }
+
       applyImportedGame(mapped)
-      handleApiSuccess(response)
+
+      if (mapped.status === GameImportStatusEnum.COMPLETED) {
+        Notify.create({
+          type: 'positive',
+          message: mapped.was_created ? 'Game imported successfully!' : 'Game updated from Steam.'
+        })
+      } else if (mapped.status === GameImportStatusEnum.FAILED) {
+        Notify.create({
+          type: 'negative',
+          message: mapped.error_message || 'Steam import failed'
+        })
+      } else {
+        Notify.create({
+          type: 'info',
+          message: 'Game import is still running.'
+        })
+      }
 
       return mapped
     } catch (error) {

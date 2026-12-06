@@ -31,6 +31,12 @@ export function steamAchievementIconUrl(steamId: number | null, icon: string | n
   return `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${steamId}/${file}`
 }
 
+export function achievementUnlockPercent(value: string | null): number {
+  const parsed = Number(String(value ?? '').replace('%', '').trim())
+
+  return Number.isFinite(parsed) ? parsed : -1
+}
+
 export function formatAchievementPercent(value: string | null): string {
   const trimmed = value?.trim() ?? ''
 

@@ -14,6 +14,7 @@ use App\Containers\GameSection\Import\Data\DTO\SteamStorePageDto;
 use App\Containers\GameSection\Import\Enums\GameImportStatusEnum;
 use App\Containers\GameSection\Import\Exceptions\SteamStoreException;
 use App\Containers\GameSection\Import\Exceptions\SteamStoreGameNotFoundException;
+use App\Containers\GameSection\Import\Jobs\ImportGameFromSteamJob;
 use App\Containers\GameSection\Import\Models\GameImport;
 use App\Containers\GameSection\Import\Support\GameImportLogMeta;
 use App\Containers\GameSection\Import\Support\GameStateSnapshot;
@@ -52,6 +53,13 @@ class ImportGameFromSteamAction extends BaseAction
             'steam_id' => $steamId,
             'source_url' => SteamStoreUrl::app($steamId),
         ]));
+
+        return $this->process($import);
+    }
+
+    public function process(GameImport $import): GameImport
+    {
+        $steamId = (int) $import->steam_id;
         $startedAtNs = hrtime(true);
         $page = null;
         $parsed = null;
@@ -114,16 +122,42 @@ class ImportGameFromSteamAction extends BaseAction
 
     public function asController(ImportRequest $request): JsonResponse
     {
+        $steamId = (int) $request->validated('steam_id');
+        $import = $this->createGameImportLogTask->run(GameImportCreateData::from([
+            'user_id' => (int) auth()->id(),
+            'steam_id' => $steamId,
+            'source_url' => SteamStoreUrl::app($steamId),
+        ]));
+
         try {
-            $import = $this->handle((int) $request->validated('steam_id'), (int) auth()->id());
-            $status = 201;
-            $message = $import->was_created ? 'Game imported successfully!' : 'Game updated from Steam.';
+            ImportGameFromSteamJob::dispatch($import->id);
         } catch (SteamStoreException $exception) {
-            $import = $exception->import ?? throw $exception;
-            $status = $exception->httpStatus;
-            $message = $exception->getMessage();
+            $import = $exception->import ?? $import;
+
+            return $this->respond($import, $exception->httpStatus, $exception->getMessage());
         }
 
+        $import = $import->fresh(['game']) ?? $import;
+
+        if ($import->status === GameImportStatusEnum::Pending) {
+            return $this->respond($import, 202, 'Game import started.');
+        }
+
+        if ($import->status === GameImportStatusEnum::Failed) {
+            return $this->respond(
+                $import,
+                $import->http_status ?: 500,
+                $import->error_message ?: 'Failed to import game from Steam.',
+            );
+        }
+
+        $message = $import->was_created ? 'Game imported successfully!' : 'Game updated from Steam.';
+
+        return $this->respond($import, 201, $message);
+    }
+
+    private function respond(GameImport $import, int $status, string $message): JsonResponse
+    {
         return fractal($import, new GameImportTransformer)
             ->parseIncludes(['game'])
             ->withResourceName(ContainerAliasEnum::GAME_IMPORT->value)

@@ -10,7 +10,7 @@ class SteamStoreUrl
     {
         $base = rtrim((string) config('steam_store.base_url', 'https://store.steampowered.com'), '/');
         $path = sprintf((string) config('steam_store.app_path', '/app/%d'), $steamId);
-        $locale = trim((string) config('steam_store.locale', 'english'));
+        $locale = trim((string) config('steam_store.locale', 'russian'));
 
         $url = $base.$path;
         if ($locale !== '') {

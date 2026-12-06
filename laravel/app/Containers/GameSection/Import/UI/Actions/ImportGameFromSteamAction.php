@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Containers\GameSection\Import\UI\Actions;
 
+use App\Containers\GameSection\Achievement\Tasks\UpsertGameAchievementsFromSteamTask;
 use App\Containers\GameSection\Game\Data\Repositories\GameRepository;
 use App\Containers\GameSection\Game\Models\Game;
 use App\Containers\GameSection\Game\Tasks\PersistGameImageTask;
@@ -39,6 +40,7 @@ class ImportGameFromSteamAction extends BaseAction
         private readonly ParseSteamStorePageTask $parseSteamStorePageTask,
         private readonly UpsertImportedGameTask $upsertImportedGameTask,
         private readonly PersistGameImageTask $persistGameImageTask,
+        private readonly UpsertGameAchievementsFromSteamTask $upsertGameAchievementsFromSteamTask,
         private readonly FinalizeGameImportLogTask $finalizeGameImportLogTask,
         private readonly GameRepository $gameRepository,
     ) {}
@@ -72,6 +74,17 @@ class ImportGameFromSteamAction extends BaseAction
 
             $game = $this->persistImportedGameImage($result['game']);
             $after = GameStateSnapshot::fromGame($game);
+            $meta = GameImportLogMeta::from(
+                $page,
+                $parsed,
+                null,
+                201,
+                $result['before'],
+                $after,
+                GameStateSnapshot::diff($result['before'], $after),
+                $result['was_created'],
+            );
+            $meta['achievements'] = $this->importAchievementCatalog($game);
 
             return $this->finalizeGameImportLogTask->run(
                 import: $import,
@@ -81,16 +94,7 @@ class ImportGameFromSteamAction extends BaseAction
                 wasCreated: $result['was_created'],
                 httpStatus: $page->http_status,
                 parsedPayload: $parsed->toArray(),
-                meta: GameImportLogMeta::from(
-                    $page,
-                    $parsed,
-                    null,
-                    201,
-                    $result['before'],
-                    $after,
-                    GameStateSnapshot::diff($result['before'], $after),
-                    $result['was_created'],
-                ),
+                meta: $meta,
             )->load('game');
         } catch (SteamStoreException $exception) {
             $failed = $this->fail($import, $startedAtNs, $page, $parsed, $exception, $exception->httpStatus);
@@ -125,6 +129,34 @@ class ImportGameFromSteamAction extends BaseAction
             ->withResourceName(ContainerAliasEnum::GAME_IMPORT->value)
             ->addMeta(['message' => $message])
             ->respond($status, [], JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * @return array{imported: bool, created?: int, updated?: int, total?: int, error?: string}
+     */
+    private function importAchievementCatalog(Game $game): array
+    {
+        try {
+            $result = $this->upsertGameAchievementsFromSteamTask->run($game);
+
+            return [
+                'imported' => true,
+                'created' => $result['created'],
+                'updated' => $result['updated'],
+                'total' => $result['total'],
+            ];
+        } catch (Throwable $exception) {
+            Log::warning('game.achievements.import_failed', [
+                'game_id' => $game->id,
+                'steam_id' => $game->steam_id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return [
+                'imported' => false,
+                'error' => $exception->getMessage(),
+            ];
+        }
     }
 
     private function persistImportedGameImage(Game $game): Game

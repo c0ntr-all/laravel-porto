@@ -44,6 +44,34 @@ class SteamStoreHttpClient implements SteamStoreClientInterface
         );
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private function headers(): array
+    {
+        $locale = trim((string) config('steam_store.locale', 'russian'));
+        if ($locale === '') {
+            $locale = 'russian';
+        }
+
+        $acceptLanguage = $locale === 'russian'
+            ? 'ru-RU,ru;q=0.9,en;q=0.5'
+            : 'en-US,en;q=0.9';
+
+        return [
+            'User-Agent' => (string) config('steam_store.user_agent'),
+            'Accept' => 'text/html,application/xhtml+xml',
+            'Accept-Language' => $acceptLanguage,
+            'Cookie' => implode('; ', [
+                'birthtime=0',
+                'lastagecheckage=1-January-1970',
+                'wants_mature_content=1',
+                'mature_content=1',
+                'Steam_Language='.$locale,
+            ]),
+        ];
+    }
+
     private function get(string $url, int $steamId): Response
     {
         try {
@@ -55,12 +83,7 @@ class SteamStoreHttpClient implements SteamStoreClientInterface
             )
                 ->timeout((int) config('steam_store.timeout', 30))
                 ->connectTimeout((int) config('steam_store.connect_timeout', 15))
-                ->withHeaders([
-                    'User-Agent' => (string) config('steam_store.user_agent'),
-                    'Accept' => 'text/html,application/xhtml+xml',
-                    'Accept-Language' => 'en-US,en;q=0.9',
-                    'Cookie' => 'birthtime=0; lastagecheckage=1-January-1970; wants_mature_content=1; mature_content=1',
-                ])
+                ->withHeaders($this->headers())
                 ->get($url);
         } catch (ConnectionException $exception) {
             throw new SteamStoreException(

@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ImportGameAchievementsFromSteamTest extends TestCase
@@ -28,6 +29,11 @@ class ImportGameAchievementsFromSteamTest extends TestCase
         config()->set('steam_web_api.language', 'russian');
         config()->set('steam_web_api.retries', 1);
         config()->set('steam_web_api.retry_sleep_ms', 0);
+        config()->set(
+            'steam_web_api.achievement_icon_url',
+            'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps',
+        );
+        Storage::fake('public');
     }
 
     public function test_imports_game_achievement_catalog_from_steam(): void
@@ -36,6 +42,7 @@ class ImportGameAchievementsFromSteamTest extends TestCase
 
         Http::fake([
             'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response($this->catalogPayload(), 200),
+            'https://cdn.cloudflare.steamstatic.com/*' => Http::response('icon-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $response = $this->actingAs($this->user, 'api')
@@ -48,8 +55,6 @@ class ImportGameAchievementsFromSteamTest extends TestCase
             ->assertJsonPath('data.0.attributes.steam_internal_name', 'Spend_Energy')
             ->assertJsonPath('data.0.attributes.steam_localized_name', 'Стопка за стопкой, за стопкой')
             ->assertJsonPath('data.0.attributes.steam_localized_desc', 'Потратьте 150 000 энергии в пункте снабжения в режиме «Осада Орды» (на любом уровне сложности).')
-            ->assertJsonPath('data.0.attributes.steam_icon', 'ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg')
-            ->assertJsonPath('data.0.attributes.steam_icon_gray', 'ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg')
             ->assertJsonPath('data.0.attributes.steam_hidden', false)
             ->assertJsonPath('data.0.attributes.steam_player_percent_unlocked', '14.4')
             ->assertJsonPath('data.0.attributes.steam_internal_key', 4864)
@@ -62,9 +67,16 @@ class ImportGameAchievementsFromSteamTest extends TestCase
             ->assertJsonPath('meta.updated', 0)
             ->assertJsonPath('meta.total', 1);
 
+        $iconPath = 'games/'.$game->id.'/achievements/ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg';
+        $this->assertStringContainsString('/storage/'.$iconPath, (string) $response->json('data.0.attributes.steam_icon'));
+        $this->assertStringContainsString('/storage/'.$iconPath, (string) $response->json('data.0.attributes.steam_icon_gray'));
+        Storage::disk('public')->assertExists($iconPath);
+
         $this->assertDatabaseHas('game_achievements', [
             'game_id' => $game->id,
             'steam_internal_name' => 'Spend_Energy',
+            'steam_icon' => $iconPath,
+            'steam_icon_gray' => $iconPath,
             'steam_hidden' => false,
             'steam_progress_type' => 1,
         ]);
@@ -88,6 +100,7 @@ class ImportGameAchievementsFromSteamTest extends TestCase
 
         Http::fake([
             'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response($this->catalogPayload(), 200),
+            'https://cdn.cloudflare.steamstatic.com/*' => Http::response('icon-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $this->actingAs($this->user, 'api')
@@ -116,6 +129,7 @@ class ImportGameAchievementsFromSteamTest extends TestCase
 
         Http::fake([
             'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response($this->catalogPayload(), 200),
+            'https://cdn.cloudflare.steamstatic.com/*' => Http::response('icon-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $exitCode = Artisan::call('game:import-achievements', ['game' => $game->id]);

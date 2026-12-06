@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ImportPlayerAchievementsFromSteamTest extends TestCase
@@ -37,6 +38,7 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
         config()->set('steam_web_api.language', 'russian');
         config()->set('steam_web_api.retries', 1);
         config()->set('steam_web_api.retry_sleep_ms', 0);
+        Storage::fake('public');
     }
 
     public function test_imports_player_achievements_when_catalog_exists(): void
@@ -88,6 +90,7 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
         Http::fake([
             'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response($this->catalogPayload(), 200),
             'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/*' => Http::response($this->playerPayload(), 200),
+            'https://cdn.cloudflare.steamstatic.com/*' => Http::response('icon-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $this->actingAs($this->user, 'api')

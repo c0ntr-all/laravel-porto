@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Containers\GameSection\Import\Tests\Functional;
 
 use App\Containers\AppSection\User\Models\User;
+use App\Containers\GameSection\Achievement\Models\Achievement;
 use App\Containers\GameSection\Game\Models\Game;
 use App\Containers\GameSection\Import\Enums\GameImportStatusEnum;
 use App\Containers\GameSection\Import\Models\GameImport;
@@ -26,9 +27,10 @@ class ImportGameFromSteamTest extends TestCase
         $this->user = User::factory()->create();
         config()->set('steam_store.base_url', 'https://store.steampowered.com');
         config()->set('steam_store.app_path', '/app/%d');
-        config()->set('steam_store.locale', 'english');
+        config()->set('steam_store.locale', 'russian');
         config()->set('steam_store.retries', 1);
         config()->set('steam_store.retry_sleep_ms', 0);
+        config()->set('steam_web_api.key', '');
         Storage::fake('public');
     }
 
@@ -54,7 +56,7 @@ class ImportGameFromSteamTest extends TestCase
             ->assertJsonPath('data.attributes.status', GameImportStatusEnum::Completed->value)
             ->assertJsonPath('data.attributes.steam_id', 892970)
             ->assertJsonPath('data.attributes.was_created', true)
-            ->assertJsonPath('data.attributes.source_url', 'https://store.steampowered.com/app/892970?l=english')
+            ->assertJsonPath('data.attributes.source_url', 'https://store.steampowered.com/app/892970?l=russian')
             ->assertJsonPath('data.meta.source', 'steam')
             ->assertJsonPath('data.meta.action', 'created')
             ->assertJsonPath('data.meta.duplicate', false)
@@ -62,7 +64,8 @@ class ImportGameFromSteamTest extends TestCase
             ->assertJsonPath('data.meta.after.air_date', '2021-02-02')
             ->assertJsonPath('data.meta.after.developer', 'Iron Gate AB')
             ->assertJsonPath('data.meta.after.publisher', 'Coffee Stain Publishing')
-            ->assertJsonPath('meta.message', 'Game imported successfully!');
+            ->assertJsonPath('meta.message', 'Game imported successfully!')
+            ->assertJsonPath('data.meta.achievements.imported', false);
 
         $this->assertNull($created->json('data.meta.before'));
 
@@ -101,8 +104,10 @@ class ImportGameFromSteamTest extends TestCase
         Http::assertSent(function (Request $request): bool {
             $cookie = implode(' ', $request->header('Cookie'));
 
-            return $request->url() === 'https://store.steampowered.com/app/892970?l=english'
-                && str_contains($cookie, 'wants_mature_content=1');
+            return $request->url() === 'https://store.steampowered.com/app/892970?l=russian'
+                && str_contains($cookie, 'wants_mature_content=1')
+                && str_contains($cookie, 'Steam_Language=russian')
+                && str_contains(implode(' ', $request->header('Accept-Language')), 'ru-RU');
         });
     }
 
@@ -199,6 +204,73 @@ class ImportGameFromSteamTest extends TestCase
             'name' => 'Valheim',
             'img' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/892970/header.jpg',
         ]);
+    }
+
+    public function test_import_also_saves_russian_achievement_catalog_and_icons(): void
+    {
+        config()->set('steam_web_api.key', 'test-steam-key');
+        config()->set('steam_web_api.base_url', 'https://api.steampowered.com');
+        config()->set('steam_web_api.retries', 1);
+        config()->set('steam_web_api.retry_sleep_ms', 0);
+        config()->set(
+            'steam_web_api.achievement_icon_url',
+            'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps',
+        );
+
+        Http::fake([
+            'https://store.steampowered.com/app/3010850*' => Http::response($this->storeHtml('Gears', 'Jan 1, 2026'), 200),
+            'https://shared.akamai.steamstatic.com/*' => Http::response('jpeg-bytes', 200, ['Content-Type' => 'image/jpeg']),
+            'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response([
+                'response' => [
+                    'achievements' => [[
+                        'internal_name' => 'Spend_Energy',
+                        'localized_name' => 'Стопка за стопкой, за стопкой',
+                        'localized_desc' => 'Потратьте 150 000 энергии.',
+                        'icon' => 'ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg',
+                        'icon_gray' => 'ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg',
+                        'hidden' => false,
+                        'player_percent_unlocked' => '14.8',
+                        'internal_key' => 4864,
+                        'min_progress_int' => 0,
+                        'max_progress_int' => 150000,
+                        'groupid' => 0,
+                        'archived' => false,
+                        'progress_type' => 1,
+                    ]],
+                ],
+            ], 200),
+            'https://cdn.cloudflare.steamstatic.com/*' => Http::response('icon-bytes', 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+
+        $response = $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/games/imports', ['steam_id' => 3010850]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.attributes.source_url', 'https://store.steampowered.com/app/3010850?l=russian')
+            ->assertJsonPath('data.meta.achievements.imported', true)
+            ->assertJsonPath('data.meta.achievements.created', 1)
+            ->assertJsonPath('data.meta.achievements.total', 1);
+
+        $game = Game::query()->where('steam_id', 3010850)->firstOrFail();
+        $iconPath = 'games/'.$game->id.'/achievements/ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg';
+        $this->assertDatabaseHas('game_achievements', [
+            'game_id' => $game->id,
+            'steam_internal_name' => 'Spend_Energy',
+            'steam_localized_name' => 'Стопка за стопкой, за стопкой',
+            'steam_icon' => $iconPath,
+            'steam_icon_gray' => $iconPath,
+        ]);
+        Storage::disk('public')->assertExists($iconPath);
+        $this->assertSame(1, Achievement::query()->where('game_id', $game->id)->count());
+
+        Http::assertSent(function (Request $request): bool {
+            return str_contains($request->url(), 'IPlayerService/GetGameAchievements/v1/')
+                && str_contains($request->url(), 'appid=3010850')
+                && str_contains($request->url(), 'language=russian');
+        });
+        Http::assertSent(function (Request $request): bool {
+            return $request->url() === 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/3010850/ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg';
+        });
     }
 
     private function storeHtml(string $name, string $date): string

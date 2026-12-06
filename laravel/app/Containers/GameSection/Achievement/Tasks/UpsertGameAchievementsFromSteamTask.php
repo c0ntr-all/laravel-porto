@@ -17,6 +17,7 @@ class UpsertGameAchievementsFromSteamTask extends ParentTask
     public function __construct(
         private readonly FetchSteamGameAchievementsTask $fetchSteamGameAchievementsTask,
         private readonly AchievementRepository $achievementRepository,
+        private readonly PersistAchievementImagesTask $persistAchievementImagesTask,
     ) {}
 
     /**
@@ -42,7 +43,11 @@ class UpsertGameAchievementsFromSteamTask extends ParentTask
 
         foreach ($response->achievements as $dto) {
             $result = $this->achievementRepository->upsertFromSteam($game, $dto);
-            $achievements->push($result['achievement']);
+            $achievement = $this->persistAchievementImagesTask->run(
+                $result['achievement'],
+                (int) $game->steam_id,
+            );
+            $achievements->push($achievement);
             if ($result['was_created']) {
                 $created++;
             } else {

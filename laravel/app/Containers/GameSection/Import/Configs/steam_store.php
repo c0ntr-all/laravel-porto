@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'base_url' => env('STEAM_STORE_URL', 'https://store.steampowered.com'),
     'app_path' => '/app/%d',
-    'locale' => env('STEAM_STORE_LOCALE', 'english'),
+    'locale' => env('STEAM_STORE_LOCALE', 'russian'),
     'timeout' => (int) env('STEAM_STORE_TIMEOUT', 30),
     'connect_timeout' => (int) env('STEAM_STORE_CONNECT_TIMEOUT', 15),
     'retries' => (int) env('STEAM_STORE_RETRIES', 2),

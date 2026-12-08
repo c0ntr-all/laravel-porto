@@ -5,7 +5,7 @@ import { buildFilterForUrl } from 'src/utils/jsonapi'
 export const useCaseLogApi = {
   async getUseCaseLogs(filters: IFilter = {}): Promise<IUseCaseLogGetResponse> {
     const defaultSort: string = '-created_at'
-    let url: string = `v1/use-case-logs?sort=${defaultSort}`
+    let url: string = `v1/use-case-logs?sort=${defaultSort}&include=user`
 
     if (filters) {
       const spatieFilters = buildFilterForUrl(filters)

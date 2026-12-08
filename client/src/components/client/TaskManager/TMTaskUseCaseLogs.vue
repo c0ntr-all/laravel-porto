@@ -29,9 +29,11 @@ const props = defineProps<{
 const isHistoryLoading = ref(true)
 const history = computed<IUseCaseLog[]>(() => {
   // TODO: переделать под Enum
-  return Object.values(taskStore.useCaseLogs.byId).filter(log => {
-    return log.loggable_id === props.taskId && log.loggable_type === 'tm_tasks'
-  })
+  return Object.values(taskStore.useCaseLogs.byId)
+    .filter(log => {
+      return String(log.loggable_id) === String(props.taskId) && log.loggable_type === 'tm_tasks'
+    })
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
 })
 async function loadHistory() {
   await taskStore.getUseCaseLogs({

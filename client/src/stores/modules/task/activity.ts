@@ -27,6 +27,22 @@ export function createActivityActions(ctx: ActivityContext) {
     }
   }
 
+  function prepareUseCaseLog(entity: {
+    userId?: string | number | null
+    user_id?: string | number | null
+    loggable_id?: string | number | null
+  }) {
+    if ((entity.userId === undefined || entity.userId === null || entity.userId === '') && entity.user_id != null) {
+      entity.userId = String(entity.user_id)
+    } else if (entity.userId != null) {
+      entity.userId = String(entity.userId)
+    }
+
+    if (entity.loggable_id != null) {
+      entity.loggable_id = String(entity.loggable_id)
+    }
+  }
+
   function removeAttachmentFromTask(taskId: string, attachmentId: string) {
     const task = tasks.byId[taskId]
     if (task?.attachmentsIds) {
@@ -46,10 +62,16 @@ export function createActivityActions(ctx: ActivityContext) {
       for (const type in entities) {
         const camelType = camel(type)
 
-        if (isValidCollectionKey(camelType)) {
-          for (const id in entities[type]) {
-            upsertEntity(collections[camelType], entities[type][id])
+        if (!isValidCollectionKey(camelType)) {
+          continue
+        }
+
+        for (const id in entities[type]) {
+          const entity = entities[type][id]
+          if (camelType === 'useCaseLogs') {
+            prepareUseCaseLog(entity)
           }
+          upsertEntity(collections[camelType], entity)
         }
       }
     } catch (error: unknown) {

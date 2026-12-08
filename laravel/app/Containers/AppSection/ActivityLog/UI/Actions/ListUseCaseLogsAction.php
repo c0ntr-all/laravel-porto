@@ -28,14 +28,19 @@ class ListUseCaseLogsAction extends BaseAction
         $cursor = $request->validated('cursor');
         $logs = $this->handle($perPage, $cursor);
 
+        $includes = ['user'];
+        if ($request->filled('include')) {
+            $includes = array_values(array_unique([
+                ...$includes,
+                ...explode(',', (string) $request->query('include')),
+            ]));
+        }
+
         $fractal = fractal($logs, new UseCaseLogTransformer())
             ->withResourceName('use-case-logs')
             ->withCursor($this->cursorFromPaginator($logs))
-            ->addMeta($this->cursorMeta($logs));
-
-        if ($request->filled('include')) {
-            $fractal->parseIncludes(explode(',', (string) $request->query('include')));
-        }
+            ->addMeta($this->cursorMeta($logs))
+            ->parseIncludes($includes);
 
         return $fractal->respond(200, [], JSON_PRETTY_PRINT);
     }

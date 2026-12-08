@@ -12,7 +12,7 @@
             {{ user.email }}
           </q-tooltip>
         </AppUserAvatar>
-        <span>{{ user.name }}</span>
+        <span v-if="user">{{ user.name }}</span>
         <span>{{ log.event_label }} задачу</span>
       </div>
       <div class="task-history-item__time">
@@ -34,7 +34,12 @@ const props = defineProps<{
   log: IUseCaseLog
 }>()
 
-const user = computed(() => taskStore.users.byId[props.log.userId])
+const user = computed(() => {
+  const userId = props.log.userId
+  if (!userId) return undefined
+
+  return taskStore.users.byId[String(userId)]
+})
 </script>
 
 <style lang="scss" scoped>

@@ -138,6 +138,8 @@ export function normalizeGalleryAlbum(
     system_code: systemCode,
     is_system: Boolean(systemCode),
     media,
+    images_count: imagesCount ?? media.filter(item => item.type !== 'video').length,
+    videos_count: videosCount ?? media.filter(item => item.type === 'video').length,
     media_count: Number(
       raw.media_count ??
       (imagesCount != null || videosCount != null ? counted : undefined) ??

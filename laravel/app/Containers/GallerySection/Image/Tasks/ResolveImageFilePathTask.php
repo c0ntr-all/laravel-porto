@@ -4,7 +4,7 @@ namespace App\Containers\GallerySection\Image\Tasks;
 
 use App\Containers\GallerySection\Image\Models\Image;
 use App\Ship\Enums\FileSourceEnum;
-use App\Ship\Helpers\WindowsPathHelper;
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -39,11 +39,8 @@ class ResolveImageFilePathTask extends ParentTask
             throw new NotFoundHttpException('Image has no local file path.');
         }
 
-        $disk = (string) config('image.windows.disk', 'windows_f');
-        $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
-
         try {
-            return WindowsPathHelper::assertReadableFile($image->external_url, $disk, $root);
+            return WindowsLibraries::assertFile($image->external_url);
         } catch (\InvalidArgumentException) {
             throw new NotFoundHttpException('Image file was not found on disk.');
         }

@@ -6,6 +6,7 @@ use App\Containers\GallerySection\Image\Enums\ImageMimeEnum;
 use App\Containers\GallerySection\Image\Jobs\GenerateGalleryBrowseThumbJob;
 use App\Containers\GallerySection\Image\Services\GalleryBrowseThumb;
 use App\Containers\GallerySection\Image\UI\API\Requests\QueueComputerThumbnailsRequest;
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Helpers\WindowsPathHelper;
 use App\Ship\Parents\Actions\BaseAction;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -17,14 +18,12 @@ class QueueComputerThumbnailsAction extends BaseAction
 {
     public function asController(QueueComputerThumbnailsRequest $request): JsonResponse
     {
-        $diskName = (string) config('image.windows.disk', 'windows_f');
-        $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
         $public = Storage::disk((string) config('image.disk', 'public'));
         $items = [];
         $queued = [];
 
         foreach ($request->validated('paths') as $path) {
-            $items[] = $this->item((string) $path, $diskName, $root, $public, $queued);
+            $items[] = $this->item((string) $path, $public, $queued);
         }
 
         return response()->json([
@@ -36,7 +35,7 @@ class QueueComputerThumbnailsAction extends BaseAction
      * @param array<string, true> $queued
      * @return array{path: string, status: string, url: string|null}
      */
-    private function item(string $path, string $diskName, string $root, Filesystem $public, array &$queued): array
+    private function item(string $path, Filesystem $public, array &$queued): array
     {
         try {
             $normalized = WindowsPathHelper::normalizeWindows($path);
@@ -45,15 +44,16 @@ class QueueComputerThumbnailsAction extends BaseAction
         }
 
         $extension = strtolower(pathinfo(str_replace('\\', '/', $normalized), PATHINFO_EXTENSION));
+        $library = WindowsLibraries::match($normalized);
         if (
-            !WindowsPathHelper::isUnderRoot($normalized, $root)
+            $library === null
             || !in_array($extension, ImageMimeEnum::libraryExtensions(), true)
         ) {
             return ['path' => $normalized, 'status' => 'missing', 'url' => null];
         }
 
         try {
-            $absolute = WindowsPathHelper::assertReadableFile($normalized, $diskName, $root);
+            $absolute = WindowsPathHelper::assertReadableFile($normalized, $library->disk, $library->rootFolder);
         } catch (InvalidArgumentException) {
             return ['path' => $normalized, 'status' => 'missing', 'url' => null];
         }

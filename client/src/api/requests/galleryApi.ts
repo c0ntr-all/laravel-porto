@@ -7,6 +7,7 @@ import {
   IGalleryAlbumUpdateDto,
   IGalleryBrowseThumb,
   IGalleryLibraryListing,
+  IGalleryLibrarySource,
   IGalleryTagsSyncPayload
 } from 'src/types/gallery'
 
@@ -25,10 +26,37 @@ export const galleryApi = {
     return response.data
   },
 
-  async getAlbum(id: string): Promise<IJsonApiResponse> {
+  async getAlbum(id: string, include = 'images.tags,videos.tags,user'): Promise<IJsonApiResponse> {
     const response = await api.get(`v1/gallery/albums/${id}`, {
-      params: { include: 'images.tags,videos.tags,user' }
+      params: { include }
     })
+
+    return response.data
+  },
+
+  async listAlbumMedia(
+    id: string,
+    query: {
+      cursor?: string | null
+      perPage?: number
+      sort?: 'asc' | 'desc'
+      type?: 'all' | 'photo' | 'video'
+    } = {}
+  ): Promise<IJsonApiResponse> {
+    const params: Record<string, string | number> = {
+      per_page: query.perPage ?? 30,
+      sort: query.sort === 'asc' ? 'created_at' : '-created_at'
+    }
+
+    if (query.type && query.type !== 'all') {
+      params.type = query.type
+    }
+
+    if (query.cursor) {
+      params.cursor = query.cursor
+    }
+
+    const response = await api.get(`v1/gallery/albums/${id}/media`, { params })
 
     return response.data
   },
@@ -182,6 +210,17 @@ export const galleryApi = {
     })
 
     return response.data
+  },
+
+  async listComputerSources(): Promise<IGalleryLibrarySource[]> {
+    const response = await api.get('v1/gallery/library/sources')
+    const rows = Array.isArray(response.data?.data) ? response.data.data : []
+
+    return rows.map((item: { key?: string; label?: string; path?: string }) => ({
+      key: String(item.key ?? ''),
+      label: String(item.label ?? ''),
+      path: String(item.path ?? '')
+    })).filter((item: IGalleryLibrarySource) => item.path !== '')
   },
 
   async listComputerFolder(path?: string, page = 1, perPage = 60): Promise<IGalleryLibraryListing> {

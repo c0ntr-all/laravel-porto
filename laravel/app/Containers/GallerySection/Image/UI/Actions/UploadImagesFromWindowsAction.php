@@ -16,6 +16,7 @@ use App\Ship\Enums\ContainerAliasEnum;
 use App\Ship\Enums\EventTypesEnum;
 use App\Ship\Enums\FileSourceEnum;
 use App\Ship\Helpers\UuidV7;
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Helpers\WindowsPathHelper;
 use App\Ship\Parents\Actions\UseCaseAction;
 use Illuminate\Http\JsonResponse;
@@ -41,8 +42,6 @@ class UploadImagesFromWindowsAction extends UseCaseAction
         return DB::transaction(function () use ($album, $uploadImageDto) {
             $result = collect();
             $created = collect();
-            $disk = (string) config('image.windows.disk', 'windows_f');
-            $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
 
             foreach ($uploadImageDto->paths as $filePath) {
                 $windowsPath = WindowsPathHelper::normalizeWindows($filePath);
@@ -54,7 +53,7 @@ class UploadImagesFromWindowsAction extends UseCaseAction
                     continue;
                 }
 
-                $absolutePath = WindowsPathHelper::assertReadableFile($windowsPath, $disk, $root);
+                $absolutePath = WindowsLibraries::assertFile($windowsPath);
                 $facts = $this->readImageFileFactsTask->run($absolutePath);
                 $extension = ImageMimeEnum::canonicalize(
                     (string) pathinfo(str_replace('\\', '/', $windowsPath), PATHINFO_EXTENSION)

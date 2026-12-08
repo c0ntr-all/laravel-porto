@@ -56,5 +56,17 @@ return [
         'disk' => env('GALLERY_WINDOWS_DISK', 'windows_f'),
         'drive' => env('GALLERY_WINDOWS_DRIVE', 'F'),
         'root_folder' => env('WINDOWS_IMAGES_ROOT_FOLDER', 'F:\\Images\\'),
+        // Extra computer folders besides F:\Images. Each entry has its own disk.
+        'libraries' => [
+            [
+                'key' => 'steam_screenshots',
+                'label' => 'Steam screenshots',
+                'disk' => env('STEAM_SCREENSHOTS_DISK', 'steam_screenshots'),
+                'root_folder' => env(
+                    'STEAM_SCREENSHOTS_ROOT',
+                    'D:\\Steam\\userdata\\36772723\\760\\remote',
+                ),
+            ],
+        ],
     ],
 ];

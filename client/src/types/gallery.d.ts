@@ -117,6 +117,12 @@ export interface IGalleryLibraryFile {
   thumb_url: string | null
 }
 
+export interface IGalleryLibrarySource {
+  key: string
+  label: string
+  path: string
+}
+
 export interface IGalleryLibraryListing {
   path: string
   name: string
@@ -144,5 +150,7 @@ export interface IGalleryAlbum {
   system_code: GallerySystemCode | string | null
   is_system: boolean
   media: IGalleryMediaItem[]
+  images_count: number
+  videos_count: number
   media_count: number
 }

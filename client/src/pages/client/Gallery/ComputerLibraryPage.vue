@@ -5,11 +5,25 @@
     </div>
 
     <div class="library__head">
-      <div>
-        <h1 class="library__title">Folders on this computer</h1>
-        <div v-if="listing?.path" class="library__path">{{ listing.path }}</div>
-      </div>
-      <div class="library__actions">
+        <div>
+          <h1 class="library__title">Folders on this computer</h1>
+          <div v-if="listing?.path" class="library__path">{{ listing.path }}</div>
+        </div>
+        <div class="library__actions">
+          <q-select
+            v-if="sources.length > 1"
+            :model-value="sourcePath"
+            class="library__source"
+            :options="sources"
+            option-value="path"
+            option-label="label"
+            emit-value
+            map-options
+            dense
+            outlined
+            label="Source"
+            @update:model-value="changeSource"
+          />
         <q-btn
           outline
           no-caps
@@ -151,11 +165,13 @@ import { Notify } from 'quasar'
 import { galleryApi } from 'src/api/requests/galleryApi'
 import AppBackButton from 'src/components/default/AppBackButton.vue'
 import { useGalleryStore } from 'src/stores/modules/galleryStore'
-import { IGalleryLibraryFile, IGalleryLibraryListing } from 'src/types/gallery'
+import { IGalleryLibraryFile, IGalleryLibraryListing, IGalleryLibrarySource } from 'src/types/gallery'
 import { resolveMediaUrl } from 'src/utils/gallery'
 
 const galleryStore = useGalleryStore()
 const listing = ref<IGalleryLibraryListing | null>(null)
+const sources = ref<IGalleryLibrarySource[]>([])
+const sourcePath = ref<string | null>(null)
 const loading = ref(false)
 const relinking = ref(false)
 const showAlbumDialog = ref(false)
@@ -227,6 +243,20 @@ async function load(path?: string, page = 1): Promise<void> {
     if (token === requestToken) {
       loading.value = false
     }
+  }
+}
+
+function changeSource(path: string): void {
+  sourcePath.value = path
+  void load(path, 1)
+}
+
+async function loadSources(): Promise<void> {
+  try {
+    sources.value = await galleryApi.listComputerSources()
+    sourcePath.value = sources.value[0]?.path ?? null
+  } catch {
+    sources.value = []
   }
 }
 
@@ -357,6 +387,7 @@ watch(showAlbumDialog, (open) => {
 
 onMounted(() => {
   void galleryStore.getAlbums()
+  void loadSources()
   void load()
   measure()
   window.addEventListener('resize', measure)
@@ -397,6 +428,11 @@ onUnmounted(() => {
   &__actions {
     display: flex;
     gap: 8px;
+    align-items: center;
+  }
+
+  &__source {
+    min-width: 220px;
   }
 
   &__crumbs {

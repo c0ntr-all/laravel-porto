@@ -1,16 +1,21 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { handleApiError, handleApiSuccess } from 'src/utils/jsonapi'
+import { extractCursorFromResponse, hasMoreFromResponse } from 'src/utils/apiQuery'
+import { mergeById } from 'src/utils/collection'
 import { IJsonApiResponse } from 'src/types'
 import { galleryApi } from 'src/api/requests/galleryApi'
 import {
   mapGalleryAlbumResponse,
   mapGalleryAlbumsResponse,
-  mapGalleryMediaUploadResponse
+  mapGalleryMediaUploadResponse,
+  normalizeGalleryMedia
 } from 'src/api/mappers/gallery.mapper'
-import { GalleryMediaKind, IGalleryAlbum, IGalleryAlbumCreateDto, IGalleryAlbumUpdateDto, IGalleryMediaItem, IGalleryTagsSyncPayload, IUploadItem } from 'src/types/gallery'
+import { mapResponse } from 'src/utils/jsonApiMapper'
+import { GalleryMediaFilter, GalleryMediaKind, IGalleryAlbum, IGalleryAlbumCreateDto, IGalleryAlbumUpdateDto, IGalleryMediaItem, IGalleryTagsSyncPayload, IUploadItem } from 'src/types/gallery'
 import { ITag } from 'src/types/tag'
 import {
+  GALLERY_MEDIA_PAGE_SIZE,
   galleryUploadUrl,
   getMediaOriginId,
   isGalleryVideo,
@@ -41,6 +46,13 @@ export const useGalleryStore = defineStore('gallery', () => {
   const album = ref<IGalleryAlbum | null>(null)
   const isAlbumsLoading = ref(false)
   const isAlbumLoading = ref(false)
+  const isMediaLoading = ref(false)
+  const isMediaLoadingMore = ref(false)
+  const mediaCursor = ref<string | null>(null)
+  const mediaHasMore = ref(false)
+  let mediaToken = 0
+  let mediaSort: 'asc' | 'desc' = 'desc'
+  let mediaType: GalleryMediaFilter = 'all'
   const isUploading = ref(false)
   const isSaving = ref(false)
   const isSavingMedia = ref(false)
@@ -76,6 +88,8 @@ export const useGalleryStore = defineStore('gallery', () => {
       ...current,
       ...incoming,
       media: incoming.media.length ? incoming.media : current.media,
+      images_count: incoming.media.length ? incoming.images_count : current.images_count,
+      videos_count: incoming.media.length ? incoming.videos_count : current.videos_count,
       media_count: incoming.media.length ? incoming.media_count : current.media_count
     }
   }
@@ -106,9 +120,12 @@ export const useGalleryStore = defineStore('gallery', () => {
       return
     }
 
+    const photos = appended.filter(item => !isGalleryVideo(item)).length
     album.value = {
       ...album.value,
       media: [...album.value.media, ...appended],
+      images_count: album.value.images_count + photos,
+      videos_count: album.value.videos_count + (appended.length - photos),
       media_count: album.value.media_count + appended.length
     }
 
@@ -197,10 +214,13 @@ export const useGalleryStore = defineStore('gallery', () => {
           saveAlbum.value = {
             ...saveAlbum.value,
             media: [...saveAlbum.value.media, ...appended],
+            images_count: saveAlbum.value.images_count + appended.filter(item => !isGalleryVideo(item)).length,
+            videos_count: saveAlbum.value.videos_count + appended.filter(item => isGalleryVideo(item)).length,
             media_count: saveAlbum.value.media_count + appended.length
           }
         }
       } else if (copy) {
+        const video = isGalleryVideo(copy)
         saveAlbum.value = {
           id: copy.album_id || 'save',
           name: 'Save',
@@ -210,6 +230,8 @@ export const useGalleryStore = defineStore('gallery', () => {
           system_code: 'save',
           is_system: true,
           media: [copy],
+          images_count: video ? 0 : 1,
+          videos_count: video ? 1 : 0,
           media_count: 1
         }
       }
@@ -279,16 +301,22 @@ export const useGalleryStore = defineStore('gallery', () => {
 
   function removeMedia(id: string): void {
     const apply = (current: IGalleryAlbum): IGalleryAlbum => {
+      const removed = current.media.filter(item => item.id === id)
       const next = current.media.filter(item => item.id !== id)
 
-      if (next.length === current.media.length) {
+      if (removed.length === 0) {
         return current
       }
+
+      const removedPhotos = removed.filter(item => !isGalleryVideo(item)).length
+      const removedVideos = removed.length - removedPhotos
 
       return {
         ...current,
         media: next,
-        media_count: Math.max(0, current.media_count - (current.media.length - next.length))
+        images_count: Math.max(0, current.images_count - removedPhotos),
+        videos_count: Math.max(0, current.videos_count - removedVideos),
+        media_count: Math.max(0, current.media_count - removed.length)
       }
     }
 
@@ -354,9 +382,13 @@ export const useGalleryStore = defineStore('gallery', () => {
       const removed = (response.meta as { removed?: string } | undefined)?.removed
 
       if (removed === 'detached' && album.value) {
+        const currentItem = album.value.media.find(mediaItem => mediaItem.id === id)
+        const photo = currentItem && !isGalleryVideo(currentItem)
         album.value = {
           ...album.value,
           media: album.value.media.filter(mediaItem => mediaItem.id !== id),
+          images_count: Math.max(0, album.value.images_count - (photo ? 1 : 0)),
+          videos_count: Math.max(0, album.value.videos_count - (currentItem && !photo ? 1 : 0)),
           media_count: Math.max(0, album.value.media_count - 1)
         }
         upsertAlbum(album.value)
@@ -387,7 +419,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     }
   }
 
-  async function getAlbum(id: string): Promise<IGalleryAlbum | null> {
+  async function getAlbum(id: string, include?: string): Promise<IGalleryAlbum | null> {
     if (album.value?.id !== id) {
       album.value = null
     }
@@ -396,7 +428,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     error.value = null
 
     try {
-      const response = await galleryApi.getAlbum(id)
+      const response = await galleryApi.getAlbum(id, include)
       album.value = mapGalleryAlbumResponse(response)
       upsertAlbum(album.value)
 
@@ -407,6 +439,70 @@ export const useGalleryStore = defineStore('gallery', () => {
       return null
     } finally {
       isAlbumLoading.value = false
+    }
+  }
+
+  async function openAlbum(id: string): Promise<void> {
+    mediaSort = 'desc'
+    mediaType = 'all'
+    mediaCursor.value = null
+    mediaHasMore.value = false
+    const loaded = await getAlbum(id, 'user')
+    if (!loaded || album.value?.id !== id) return
+    await loadAlbumMedia(false)
+  }
+
+  async function loadAlbumMedia(
+    append = false,
+    query?: { sort?: 'asc' | 'desc', type?: GalleryMediaFilter }
+  ): Promise<void> {
+    const currentId = album.value?.id
+    if (!currentId) return
+
+    if (query?.sort) mediaSort = query.sort
+    if (query?.type) mediaType = query.type
+
+    if (append) {
+      if (!mediaHasMore.value || isMediaLoading.value || isMediaLoadingMore.value || !mediaCursor.value) {
+        return
+      }
+
+      isMediaLoadingMore.value = true
+    } else {
+      mediaToken += 1
+      isMediaLoading.value = true
+      isMediaLoadingMore.value = false
+    }
+
+    const token = mediaToken
+
+    try {
+      const response = await galleryApi.listAlbumMedia(currentId, {
+        cursor: append ? mediaCursor.value : null,
+        perPage: GALLERY_MEDIA_PAGE_SIZE,
+        sort: mediaSort,
+        type: mediaType
+      })
+
+      const current = album.value
+      if (token !== mediaToken || !current || current.id !== currentId) return
+
+      const items = mapResponse(response).map(normalizeGalleryMedia)
+      album.value = {
+        ...current,
+        media: append ? mergeById(current.media, items) : items
+      }
+      mediaCursor.value = extractCursorFromResponse(response)
+      mediaHasMore.value = hasMoreFromResponse(response)
+      upsertAlbum(album.value)
+    } catch (err) {
+      if (token !== mediaToken) return
+      handleApiError(err)
+    } finally {
+      if (token === mediaToken) {
+        isMediaLoading.value = false
+        isMediaLoadingMore.value = false
+      }
     }
   }
 
@@ -675,12 +771,17 @@ export const useGalleryStore = defineStore('gallery', () => {
     media,
     isAlbumsLoading,
     isAlbumLoading,
+    isMediaLoading,
+    isMediaLoadingMore,
+    mediaHasMore,
     isUploading,
     isSaving,
     isSavingMedia,
     error,
     getAlbums,
     getAlbum,
+    openAlbum,
+    loadAlbumMedia,
     addMedia,
     createAlbum,
     updateAlbum,

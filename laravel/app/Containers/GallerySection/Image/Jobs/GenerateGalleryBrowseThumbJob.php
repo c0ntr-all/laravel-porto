@@ -5,6 +5,7 @@ namespace App\Containers\GallerySection\Image\Jobs;
 use App\Containers\GallerySection\Image\Enums\ImageThumbTypeEnum;
 use App\Containers\GallerySection\Image\Services\GalleryBrowseThumb;
 use App\Containers\GallerySection\Image\Services\GalleryThumbnailWriter;
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Helpers\WindowsPathHelper;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -33,11 +34,13 @@ class GenerateGalleryBrowseThumbJob implements ShouldQueue
 
     public function handle(GalleryThumbnailWriter $writer): void
     {
-        $diskName = (string) config('image.windows.disk', 'windows_f');
-        $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
+        $library = WindowsLibraries::match($this->windowsPath);
+        if ($library === null) {
+            return;
+        }
 
         try {
-            $source = WindowsPathHelper::assertReadableFile($this->windowsPath, $diskName, $root);
+            $source = WindowsPathHelper::assertReadableFile($this->windowsPath, $library->disk, $library->rootFolder);
         } catch (\InvalidArgumentException) {
             return;
         }

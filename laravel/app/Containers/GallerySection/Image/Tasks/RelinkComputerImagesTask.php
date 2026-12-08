@@ -6,6 +6,7 @@ use App\Containers\GallerySection\Image\Enums\ImageMimeEnum;
 use App\Containers\GallerySection\Image\Jobs\GenerateGalleryImageThumbJob;
 use App\Containers\GallerySection\Image\Models\Image;
 use App\Ship\Enums\FileSourceEnum;
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Helpers\WindowsPathHelper;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 
@@ -19,10 +20,8 @@ class RelinkComputerImagesTask extends ParentTask
      */
     public function run(string $windowsPath, int $userId): array
     {
-        $disk = (string) config('image.windows.disk', 'windows_f');
-        $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
         $normalized = WindowsPathHelper::normalizeWindows($windowsPath);
-        $linuxPath = WindowsPathHelper::assertReadableDirectory($normalized, $disk, $root);
+        $linuxPath = WindowsLibraries::assertDirectory($normalized);
 
         $candidates = $this->filesInFolder($linuxPath, $normalized);
         $images = Image::query()
@@ -32,7 +31,7 @@ class RelinkComputerImagesTask extends ParentTask
 
         $missing = [];
         foreach ($images as $image) {
-            if ($this->pathStillReadable($image, $disk, $root)) {
+            if ($this->pathStillReadable($image)) {
                 if ($image->file_missing) {
                     $image->forceFill(['file_missing' => false])->save();
                 }
@@ -135,14 +134,14 @@ class RelinkComputerImagesTask extends ParentTask
         return $grouped;
     }
 
-    private function pathStillReadable(Image $image, string $disk, string $root): bool
+    private function pathStillReadable(Image $image): bool
     {
         if ($image->external_url === null || trim($image->external_url) === '') {
             return false;
         }
 
         try {
-            WindowsPathHelper::assertReadableFile($image->external_url, $disk, $root);
+            WindowsLibraries::assertFile($image->external_url);
 
             return true;
         } catch (\InvalidArgumentException) {

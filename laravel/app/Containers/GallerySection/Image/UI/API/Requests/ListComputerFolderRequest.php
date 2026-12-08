@@ -2,6 +2,7 @@
 
 namespace App\Containers\GallerySection\Image\UI\API\Requests;
 
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Helpers\WindowsPathHelper;
 use App\Ship\Parents\Requests\AuthenticatedRequest;
 use InvalidArgumentException;
@@ -30,9 +31,7 @@ class ListComputerFolderRequest extends AuthenticatedRequest
                     }
 
                     try {
-                        $disk = (string) config('image.windows.disk', 'windows_f');
-                        $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
-                        WindowsPathHelper::assertReadableDirectory($value, $disk, $root);
+                        WindowsLibraries::assertDirectory($value);
                     } catch (InvalidArgumentException $exception) {
                         $fail($exception->getMessage());
                     }

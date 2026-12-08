@@ -6,6 +6,7 @@ use App\Containers\AppSection\Comment\UI\API\Transformers\CommentTransformer;
 use App\Containers\AppSection\Tag\UI\API\Transformers\TagTransformer;
 use App\Containers\GallerySection\Album\UI\API\Transformers\AlbumTransformer;
 use App\Containers\GallerySection\Image\Models\Image;
+use App\Ship\Helpers\ScreenshotFilenameDate;
 use League\Fractal\Resource\Collection;
 use League\Fractal\Resource\Item;
 use League\Fractal\TransformerAbstract;
@@ -40,7 +41,8 @@ class ImageTransformer extends TransformerAbstract
             'file_missing' => (bool) $image->file_missing,
             'file_size' => $image->file_size,
             'file_mtime' => $image->file_mtime,
-            'taken_at' => $image->taken_at?->format('Y-m-d H:i:s'),
+            'taken_at' => $image->taken_at?->format('Y-m-d H:i:s')
+                ?? ScreenshotFilenameDate::fromPath((string) $image->external_url),
             'saved_from_id' => $image->saved_from_id ? (string) $image->saved_from_id : null,
             'created_at' => $image->created_at?->format('Y-m-d H:i:s'),
             'updated_at' => $image->updated_at?->format('Y-m-d H:i:s'),

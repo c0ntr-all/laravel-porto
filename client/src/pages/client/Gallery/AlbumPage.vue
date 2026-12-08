@@ -36,7 +36,17 @@
 
       <div class="album-head__info">
         <div class="album-head__title-row">
-          <h1 class="album-head__name">{{ galleryStore.album.name }}</h1>
+          <h1 class="album-head__name">
+            <GalleryInlineDescription
+              variant="title"
+              :multiline="false"
+              :maxlength="255"
+              required
+              empty-label="Без названия"
+              :text="galleryStore.album.name"
+              @save="saveAlbumName"
+            />
+          </h1>
           <q-chip
             v-if="galleryStore.album.is_system"
             color="primary"
@@ -115,7 +125,14 @@
         />
       </div>
 
-      <template v-if="pagedMedia.length">
+      <div
+        v-if="galleryStore.isMediaLoading && !filteredMedia.length"
+        class="album-body__more"
+      >
+        <q-spinner color="primary" size="28px" />
+      </div>
+
+      <template v-else-if="filteredMedia.length">
         <template v-if="groupByDate">
           <section
             v-for="group in groupedMedia"
@@ -139,7 +156,7 @@
 
         <div v-else class="media-grid">
           <GalleryMediaCard
-            v-for="item in pagedMedia"
+            v-for="item in filteredMedia"
             :key="item.id"
             :media="item"
             show-menu
@@ -148,29 +165,31 @@
             @delete="confirmDelete(item)"
           />
         </div>
-
-        <div v-if="hasMoreMedia" class="album-body__more">
-          <q-btn
-            unelevated
-            no-caps
-            color="primary"
-            label="Ещё 30"
-            @click="loadMoreMedia"
-          />
-        </div>
       </template>
 
       <AppNoResultsPlug
-        v-else-if="galleryStore.album.media.length"
+        v-else-if="!galleryStore.mediaHasMore && galleryStore.album.media.length"
         title="Nothing in this filter"
         body="Try another type, tag, or add more media."
       />
 
       <AppNoResultsPlug
-        v-else
+        v-else-if="!galleryStore.mediaHasMore"
         title="This album is empty"
         :body="emptyBody"
       />
+
+      <div
+        v-if="galleryStore.mediaHasMore"
+        ref="sentinel"
+        class="album-body__more"
+      >
+        <q-spinner
+          v-if="galleryStore.isMediaLoadingMore"
+          color="primary"
+          size="28px"
+        />
+      </div>
     </div>
 
     <GalleryCarousel
@@ -204,12 +223,11 @@
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
+import { useScrollSentinel } from 'src/composables/useScrollSentinel'
 import { Dialog } from 'quasar'
 import { useGalleryStore } from 'src/stores/modules/galleryStore'
-import { countMediaByKind } from 'src/api/mappers/gallery.mapper'
 import { GalleryMediaFilter, IGalleryMediaItem } from 'src/types/gallery'
 import {
-  GALLERY_MEDIA_PAGE_SIZE,
   groupGalleryMediaByDay,
   hasAlbumCover,
   isGalleryVideo,
@@ -236,7 +254,6 @@ const mediaFilter = ref<GalleryMediaFilter>('all')
 const sortDirection = ref<'asc' | 'desc'>('desc')
 const groupByDate = ref(false)
 const selectedTagIds = ref<string[]>([])
-const visibleLimit = ref(GALLERY_MEDIA_PAGE_SIZE)
 const showCarousel = ref(false)
 const currentSlideId = ref('')
 const showCoverDialog = ref(false)
@@ -248,7 +265,10 @@ const sortOptions = [
   { label: 'Сначала старые', value: 'asc' }
 ]
 
-const mediaCounts = computed(() => countMediaByKind(galleryStore.album?.media ?? []))
+const mediaCounts = computed(() => ({
+  photos: galleryStore.album?.images_count ?? 0,
+  videos: galleryStore.album?.videos_count ?? 0
+}))
 
 const totalLabel = computed(() => {
   const count = galleryStore.album?.media_count ?? 0
@@ -308,11 +328,7 @@ const filteredMedia = computed(() => {
   return sortGalleryMedia(byTags, sortDirection.value)
 })
 
-const pagedMedia = computed(() => filteredMedia.value.slice(0, visibleLimit.value))
-
-const hasMoreMedia = computed(() => pagedMedia.value.length < filteredMedia.value.length)
-
-const groupedMedia = computed(() => groupGalleryMediaByDay(pagedMedia.value))
+const groupedMedia = computed(() => groupGalleryMediaByDay(filteredMedia.value))
 
 const liveTagTarget = computed(() => (
   galleryStore.album?.media.find(item => item.id === tagTarget.value?.id) ?? null
@@ -329,9 +345,12 @@ function toggleTag(id: string): void {
     : [...selectedTagIds.value, id]
 }
 
-function loadMoreMedia(): void {
-  visibleLimit.value += GALLERY_MEDIA_PAGE_SIZE
-}
+const { sentinel } = useScrollSentinel(
+  () => {
+    void galleryStore.loadAlbumMedia(true)
+  },
+  () => galleryStore.mediaHasMore && !galleryStore.isMediaLoading && !galleryStore.isMediaLoadingMore
+)
 
 function openTagDialog(item: IGalleryMediaItem): void {
   tagTarget.value = item
@@ -367,24 +386,34 @@ async function saveAlbumDescription(value: string | null): Promise<void> {
   await galleryStore.updateAlbum({ description: value }, { silent: true })
 }
 
-function resetView(): void {
+async function saveAlbumName(value: string | null): Promise<void> {
+  const name = value?.trim()
+  if (!name) return
+  await galleryStore.updateAlbum({ name }, { silent: true })
+}
+
+let suppressMediaReload = false
+
+watch(() => props.id, (id) => {
+  suppressMediaReload = true
   mediaFilter.value = 'all'
   sortDirection.value = 'desc'
   groupByDate.value = false
   selectedTagIds.value = []
-  visibleLimit.value = GALLERY_MEDIA_PAGE_SIZE
   showCarousel.value = false
   showTagDialog.value = false
   tagTarget.value = null
-}
-
-watch(() => props.id, (id) => {
-  resetView()
-  void galleryStore.getAlbum(id)
+  void galleryStore.openAlbum(id).finally(() => {
+    suppressMediaReload = false
+  })
 }, { immediate: true })
 
-watch([mediaFilter, selectedTagIds, sortDirection], () => {
-  visibleLimit.value = GALLERY_MEDIA_PAGE_SIZE
+watch([mediaFilter, sortDirection], () => {
+  if (suppressMediaReload || galleryStore.album?.id !== props.id) return
+  void galleryStore.loadAlbumMedia(false, {
+    sort: sortDirection.value,
+    type: mediaFilter.value
+  })
 })
 
 watch(albumTags, (tags) => {

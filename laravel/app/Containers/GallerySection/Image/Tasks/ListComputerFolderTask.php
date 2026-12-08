@@ -5,6 +5,7 @@ namespace App\Containers\GallerySection\Image\Tasks;
 use App\Containers\GallerySection\Image\Enums\ImageMimeEnum;
 use App\Containers\GallerySection\Image\Models\Image;
 use App\Ship\Enums\FileSourceEnum;
+use App\Ship\Helpers\WindowsLibraries;
 use App\Ship\Helpers\WindowsPathHelper;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 
@@ -26,10 +27,12 @@ class ListComputerFolderTask extends ParentTask
      */
     public function run(string $windowsPath, int $userId, int $page, int $perPage): array
     {
-        $disk = (string) config('image.windows.disk', 'windows_f');
-        $root = (string) config('image.windows.root_folder', config('app.windows_images_root_folder'));
         $normalized = WindowsPathHelper::normalizeWindows($windowsPath);
-        $linuxPath = WindowsPathHelper::assertReadableDirectory($normalized, $disk, $root);
+        $library = WindowsLibraries::match($normalized);
+        if ($library === null) {
+            throw new \InvalidArgumentException('Path is outside of the allowed root folder.');
+        }
+        $linuxPath = WindowsPathHelper::assertReadableDirectory($normalized, $library->disk, $library->rootFolder);
 
         $entries = scandir($linuxPath, SCANDIR_SORT_NONE) ?: [];
         $folders = [];
@@ -102,7 +105,7 @@ class ListComputerFolderTask extends ParentTask
         return [
             'path' => $normalized,
             'name' => $this->basename($normalized),
-            'breadcrumbs' => $this->breadcrumbs($normalized, $root),
+            'breadcrumbs' => $this->breadcrumbs($normalized, $library->rootFolder),
             'folders' => $folders,
             'files' => $files,
             'total' => $total,

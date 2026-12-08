@@ -1,23 +1,30 @@
 <template>
-  <div class="inline-description">
+  <div
+    class="inline-description"
+    :class="{ 'inline-description--title': variant === 'title' }"
+  >
     <q-input
       v-if="editing"
       ref="inputRef"
       v-model="draft"
-      type="textarea"
-      autogrow
+      :type="multiline ? 'textarea' : 'text'"
+      :autogrow="multiline"
       outlined
       dense
-      maxlength="5000"
+      :maxlength="maxlength"
       :disable="saving"
       @blur="commit"
+      @keydown.enter="onEnter"
       @keydown.esc.prevent="cancel"
     />
     <button
       v-else
       type="button"
       class="inline-description__text"
-      :class="{ 'inline-description__text--empty': !displayText }"
+      :class="{
+        'inline-description__text--empty': !displayText,
+        'inline-description__text--title': variant === 'title'
+      }"
       @click="startEdit"
     >
       {{ displayText || emptyLabel }}
@@ -33,10 +40,18 @@ const props = withDefaults(defineProps<{
   text?: string | null
   emptyLabel?: string
   saving?: boolean
+  multiline?: boolean
+  maxlength?: number
+  required?: boolean
+  variant?: 'text' | 'title'
 }>(), {
   text: null,
   emptyLabel: 'Нет описания',
-  saving: false
+  saving: false,
+  multiline: true,
+  maxlength: 5000,
+  required: false,
+  variant: 'text'
 })
 
 const emit = defineEmits<{
@@ -66,12 +81,27 @@ function cancel(): void {
   draft.value = displayText.value
 }
 
+function onEnter(event: KeyboardEvent): void {
+  if (props.multiline) {
+    return
+  }
+
+  event.preventDefault()
+  commit()
+}
+
 function commit(): void {
   if (!editing.value) {
     return
   }
 
   const next = draft.value.trim() || null
+
+  if (props.required && !next) {
+    cancel()
+    return
+  }
+
   editing.value = false
 
   if (next === (displayText.value || null)) {
@@ -85,6 +115,15 @@ function commit(): void {
 <style lang="scss" scoped>
 .inline-description {
   width: 100%;
+
+  &--title {
+    width: auto;
+    max-width: 100%;
+
+    :deep(.q-field) {
+      min-width: min(420px, 100%);
+    }
+  }
 
   &__text {
     display: block;
@@ -102,6 +141,14 @@ function commit(): void {
 
     &--empty {
       color: #9aa0b8;
+    }
+
+    &--title {
+      width: auto;
+      max-width: 100%;
+      font-size: 36px;
+      line-height: 1.15;
+      font-weight: 700;
     }
   }
 }

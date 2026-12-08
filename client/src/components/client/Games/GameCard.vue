@@ -23,14 +23,30 @@
     </div>
 
     <div class="game-card__title" :title="game.name">{{ game.name }}</div>
+    <GameLibraryProgress
+      :game="game"
+      :can-sync="canSync"
+      :syncing="syncing"
+      @sync="emit('sync')"
+    />
   </router-link>
 </template>
 
 <script lang="ts" setup>
 import { IGame } from 'src/types/Game'
+import GameLibraryProgress from 'src/components/client/Games/GameLibraryProgress.vue'
 
-defineProps<{
+withDefaults(defineProps<{
   game: IGame
+  canSync?: boolean
+  syncing?: boolean
+}>(), {
+  canSync: false,
+  syncing: false
+})
+
+const emit = defineEmits<{
+  sync: []
 }>()
 </script>
 

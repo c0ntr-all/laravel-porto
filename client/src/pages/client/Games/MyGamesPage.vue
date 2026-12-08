@@ -8,6 +8,11 @@
     >
       <q-route-tab
         exact
+        :to="{ name: 'games-profile' }"
+        label="Профиль"
+      />
+      <q-route-tab
+        exact
         :to="{ name: 'games-library' }"
         label="Библиотека"
       />

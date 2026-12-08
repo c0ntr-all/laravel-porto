@@ -38,9 +38,7 @@ class ImportSteamUserTest extends TestCase
 
     public function test_imports_steam_profile_for_authenticated_user(): void
     {
-        Http::fake([
-            'https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/*' => Http::response($this->payload(), 200),
-        ]);
+        $this->fakeSteam($this->payload());
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/v1/steam-user/import', ['steam_id' => self::STEAM_ID]);
@@ -50,6 +48,7 @@ class ImportSteamUserTest extends TestCase
             ->assertJsonPath('data.attributes.user_id', $this->user->id)
             ->assertJsonPath('data.attributes.steam_id', self::STEAM_ID)
             ->assertJsonPath('data.attributes.persona_name', 'c0ntr_all')
+            ->assertJsonPath('data.attributes.game_count', 42)
             ->assertJsonPath('data.attributes.real_name', 'Серега')
             ->assertJsonPath('data.attributes.community_visibility_state', 3)
             ->assertJsonPath('data.attributes.profile_state', 1)
@@ -85,11 +84,9 @@ class ImportSteamUserTest extends TestCase
 
     public function test_reimport_updates_existing_profile(): void
     {
-        Http::fake([
-            'https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/*' => Http::sequence()
-                ->push($this->payload(), 200)
-                ->push($this->payload(personaName: 'updated_name'), 200),
-        ]);
+        $this->fakeSteam(Http::sequence()
+            ->push($this->payload(), 200)
+            ->push($this->payload(personaName: 'updated_name'), 200));
 
         $this->actingAs($this->user, 'api')
             ->postJson('/api/v1/steam-user/import', ['steam_id' => self::STEAM_ID])
@@ -148,9 +145,7 @@ class ImportSteamUserTest extends TestCase
 
     public function test_cli_imports_steam_user_for_specific_local_user(): void
     {
-        Http::fake([
-            'https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/*' => Http::response($this->payload(), 200),
-        ]);
+        $this->fakeSteam($this->payload());
 
         $exitCode = Artisan::call('steam:import-user', [
             'user' => $this->user->id,
@@ -164,6 +159,19 @@ class ImportSteamUserTest extends TestCase
             'persona_name' => 'c0ntr_all',
         ]);
         $this->assertStringContainsString('Steam profile linked to user '.$this->user->id, Artisan::output());
+    }
+
+    private function fakeSteam(mixed $summaries): void
+    {
+        Http::fake([
+            'https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/*' => $summaries,
+            'https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/*' => Http::response([
+                'response' => [
+                    'game_count' => 42,
+                    'games' => [],
+                ],
+            ], 200),
+        ]);
     }
 
     /**

@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $real_name
  * @property string|null $primary_clan_id
  * @property Carbon|null $time_created
+ * @property int|null $game_count
  * @property int|null $persona_state_flags
  * @property string|null $loc_country_code
  * @property string|null $loc_state_code
@@ -65,6 +66,7 @@ class SteamUser extends Model
         'real_name',
         'primary_clan_id',
         'time_created',
+        'game_count',
         'persona_state_flags',
         'loc_country_code',
         'loc_state_code',
@@ -81,6 +83,7 @@ class SteamUser extends Model
             'last_logoff' => 'datetime',
             'persona_state' => 'integer',
             'time_created' => 'datetime',
+            'game_count' => 'integer',
             'persona_state_flags' => 'integer',
             'loc_city_id' => 'integer',
         ];

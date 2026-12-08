@@ -10,9 +10,11 @@ use App\Containers\GameSection\Steam\Data\DTO\SteamGetGameAchievementsResponseDt
 use App\Containers\GameSection\Steam\Data\DTO\SteamGetOwnedGamesResponseDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamGetPlayerAchievementsResponseDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamGetPlayerSummariesResponseDto;
+use App\Containers\GameSection\Steam\Data\DTO\SteamGetUserStatsForGameResponseDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamOwnedGameDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamPlayerAchievementDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamPlayerSummaryDto;
+use App\Containers\GameSection\Steam\Data\DTO\SteamUserStatDto;
 use App\Containers\GameSection\Steam\Exceptions\SteamWebApiConfigurationException;
 use App\Containers\GameSection\Steam\Exceptions\SteamWebApiException;
 use App\Containers\GameSection\Steam\Exceptions\SteamWebApiPlayerAchievementsException;
@@ -70,7 +72,10 @@ class SteamWebApiHttpClient implements SteamWebApiClientInterface
         $response = $this->get($url);
         $payload = $this->assertSuccessfulJson($response);
 
-        $rawAchievements = $payload['response']['achievements'] ?? null;
+        $rawAchievements = $payload['response']['achievements'] ?? [];
+        if ($rawAchievements === null) {
+            $rawAchievements = [];
+        }
         if (! is_array($rawAchievements)) {
             throw new SteamWebApiException('Steam GetGameAchievements returned an invalid achievements payload.');
         }
@@ -108,6 +113,12 @@ class SteamWebApiHttpClient implements SteamWebApiClientInterface
 
         $url = SteamWebApiUrl::playerAchievements($appId, $steamId, $language);
         $response = $this->get($url);
+        if ($response->status() === 400) {
+            $error = $response->json('playerstats.error');
+            if (is_string($error) && str_contains(strtolower($error), 'no stats')) {
+                throw new SteamWebApiPlayerAchievementsException($appId, $steamId, $error);
+            }
+        }
         $payload = $this->assertSuccessfulJson($response);
 
         $playerstats = $payload['playerstats'] ?? null;
@@ -117,7 +128,13 @@ class SteamWebApiHttpClient implements SteamWebApiClientInterface
 
         $success = (bool) ($playerstats['success'] ?? false);
         if (! $success) {
-            throw new SteamWebApiPlayerAchievementsException($appId, $steamId);
+            $error = $playerstats['error'] ?? '';
+
+            throw new SteamWebApiPlayerAchievementsException(
+                $appId,
+                $steamId,
+                is_string($error) ? $error : '',
+            );
         }
 
         $rawAchievements = $playerstats['achievements'] ?? [];
@@ -144,6 +161,61 @@ class SteamWebApiHttpClient implements SteamWebApiClientInterface
             success: true,
             game_name: is_string($gameName) && $gameName !== '' ? $gameName : null,
             achievements: $achievements,
+        );
+    }
+
+    public function getUserStatsForGame(int $appId, string $steamId): SteamGetUserStatsForGameResponseDto
+    {
+        if ($appId < 1) {
+            throw new InvalidArgumentException('Steam app id must be a positive integer.');
+        }
+
+        $steamId = trim($steamId);
+        if ($steamId === '') {
+            throw new InvalidArgumentException('Steam ID is required.');
+        }
+
+        $url = SteamWebApiUrl::userStats($appId, $steamId);
+        $response = $this->get($url);
+        if ($response->status() === 400) {
+            return new SteamGetUserStatsForGameResponseDto(
+                app_id: $appId,
+                steam_id: $steamId,
+                url: $this->redactKey($url),
+                http_status: $response->status(),
+                stats: [],
+            );
+        }
+
+        $payload = $this->assertSuccessfulJson($response);
+        $playerstats = $payload['playerstats'] ?? null;
+        if (! is_array($playerstats)) {
+            throw new SteamWebApiException('Steam GetUserStatsForGame returned an invalid playerstats payload.');
+        }
+
+        $rawStats = $playerstats['stats'] ?? [];
+        if (! is_array($rawStats)) {
+            throw new SteamWebApiException('Steam GetUserStatsForGame returned an invalid stats payload.');
+        }
+
+        $stats = [];
+        foreach ($rawStats as $stat) {
+            if (! is_array($stat)) {
+                continue;
+            }
+
+            $dto = SteamUserStatDto::fromApi($stat);
+            if ($dto !== null) {
+                $stats[] = $dto;
+            }
+        }
+
+        return new SteamGetUserStatsForGameResponseDto(
+            app_id: $appId,
+            steam_id: $steamId,
+            url: $this->redactKey($url),
+            http_status: $response->status(),
+            stats: $stats,
         );
     }
 

@@ -8,6 +8,7 @@ use App\Containers\GameSection\Steam\Data\DTO\SteamGetGameAchievementsResponseDt
 use App\Containers\GameSection\Steam\Data\DTO\SteamGetOwnedGamesResponseDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamGetPlayerAchievementsResponseDto;
 use App\Containers\GameSection\Steam\Data\DTO\SteamGetPlayerSummariesResponseDto;
+use App\Containers\GameSection\Steam\Data\DTO\SteamGetUserStatsForGameResponseDto;
 
 interface SteamWebApiClientInterface
 {
@@ -25,4 +26,6 @@ interface SteamWebApiClientInterface
     ): SteamGetPlayerAchievementsResponseDto;
 
     public function getOwnedGames(string $steamId): SteamGetOwnedGamesResponseDto;
+
+    public function getUserStatsForGame(int $appId, string $steamId): SteamGetUserStatsForGameResponseDto;
 }

@@ -49,6 +49,9 @@
         v-for="item in sortedGames"
         :key="item.id"
         :game="item"
+        :can-sync="canSync(item)"
+        :syncing="libraryStore.syncingGameId === item.id"
+        @sync="libraryStore.syncAchievements(item.id)"
       />
     </div>
     <div v-else class="games-list">
@@ -56,6 +59,9 @@
         v-for="item in sortedGames"
         :key="item.id"
         :game="item"
+        :can-sync="canSync(item)"
+        :syncing="libraryStore.syncingGameId === item.id"
+        @sync="libraryStore.syncAchievements(item.id)"
       />
     </div>
   </template>
@@ -71,6 +77,8 @@
 <script lang="ts" setup>
 import { computed, onMounted } from 'vue'
 import { useGameLibraryStore } from 'src/stores/modules/gameLibraryStore'
+import { useSteamProfileStore } from 'src/stores/modules/steamProfileStore'
+import { IGame } from 'src/types/Game'
 import { GamesViewModeEnum } from 'src/enums/Game/GamesViewModeEnum'
 import { useGamesViewMode } from 'src/composables/client/Games/useGamesViewMode'
 import { compareGameNames, formatGamesCount } from 'src/utils/game'
@@ -79,6 +87,7 @@ import GameCardRow from 'src/components/client/Games/GameCardRow.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 
 const libraryStore = useGameLibraryStore()
+const steamProfileStore = useSteamProfileStore()
 const { viewMode } = useGamesViewMode()
 
 const viewModeOptions = [
@@ -96,8 +105,16 @@ const totalLabel = computed(() => (
   `${formatGamesCount(sortedGames.value.length)} в библиотеке`
 ))
 
+function canSync(game: IGame): boolean {
+  return steamProfileStore.hasSteamId && game.steam_id != null && game.steam_id > 0
+}
+
 onMounted(() => {
   void libraryStore.getLibrary()
+
+  if (!steamProfileStore.loaded) {
+    void steamProfileStore.load()
+  }
 })
 </script>
 

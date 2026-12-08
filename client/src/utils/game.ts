@@ -1,9 +1,66 @@
 import { AxiosError } from 'axios'
 import { Notify } from 'quasar'
+import { getAccessToken } from 'src/services/auth-session'
 import { isRequestCanceled } from 'src/utils/apiNotify'
+import { resolveMediaUrl } from 'src/utils/gallery'
 import { pluralizeRu } from 'src/utils/movieLabels'
 
 const STEAM_APP_ID = /\/app\/(\d+)/i
+
+export const STEAM_ID64 = /^7656119\d{10}$/
+
+export function isSteamId64(value: string): boolean {
+  return STEAM_ID64.test(value.trim())
+}
+
+export function formatScreenshotCapturedAt(value?: string | null): string | null {
+  const raw = value?.trim() ?? ''
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(raw)
+
+  if (!match) {
+    return null
+  }
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null
+  }
+
+  const label = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(date)
+
+  if (!match[4]) {
+    return label
+  }
+
+  return `${label}, ${match[4]}:${match[5]}`
+}
+
+export function resolveGameScreenshotUrl(path?: string | null): string {
+  const url = resolveMediaUrl(path)
+
+  if (!url || !url.includes('/api/v1/games/') || !url.includes('/screenshots/')) {
+    return url
+  }
+
+  if (url.includes('access_token=')) {
+    return url
+  }
+
+  const token = getAccessToken()
+  if (!token) {
+    return url
+  }
+
+  return `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`
+}
 
 export function steamStoreUrl(steamId: number): string | null {
   if (!Number.isInteger(steamId) || steamId < 1) {

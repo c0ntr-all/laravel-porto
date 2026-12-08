@@ -30,6 +30,8 @@ export interface IJsonApiResponse<T = IJsonApiResource> {
     current_page?: number
     last_page?: number
     total?: number
+    achievements_unlocked?: number
+    achievements_total?: number
     per_page?: number
     has_more?: boolean
     next_cursor?: string | null

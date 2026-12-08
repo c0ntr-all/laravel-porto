@@ -29,6 +29,7 @@ class SteamUserTransformer extends TransformerAbstract
             'real_name' => $steamUser->real_name,
             'primary_clan_id' => $steamUser->primary_clan_id,
             'time_created' => $steamUser->time_created?->format('Y-m-d H:i:s'),
+            'game_count' => $steamUser->game_count,
             'persona_state_flags' => $steamUser->persona_state_flags,
             'loc_country_code' => $steamUser->loc_country_code,
             'loc_state_code' => $steamUser->loc_state_code,

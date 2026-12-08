@@ -9,6 +9,9 @@ export interface IGame {
   steam_id: number | null
   created_at: string | null
   updated_at: string | null
+  achievements_unlocked?: number | null
+  achievements_total?: number | null
+  achievements_synced?: boolean
 }
 
 export interface IGameWriteDto {

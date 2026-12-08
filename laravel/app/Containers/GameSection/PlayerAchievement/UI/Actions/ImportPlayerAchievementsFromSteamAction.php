@@ -30,7 +30,9 @@ class ImportPlayerAchievementsFromSteamAction extends BaseAction
      *     skipped: int,
      *     total: int,
      *     catalog_imported: bool,
-     *     game_name: string|null
+     *     game_name: string|null,
+     *     achievements_unlocked: int,
+     *     achievements_total: int
      * }
      */
     public function handle(User $user, Game $game, ?string $language = null): array
@@ -62,6 +64,8 @@ class ImportPlayerAchievementsFromSteamAction extends BaseAction
                 'total' => $result['total'],
                 'catalog_imported' => $result['catalog_imported'],
                 'game_name' => $result['game_name'],
+                'achievements_unlocked' => $result['achievements_unlocked'],
+                'achievements_total' => $result['achievements_total'],
             ])
             ->respond(200, [], JSON_PRETTY_PRINT);
     }

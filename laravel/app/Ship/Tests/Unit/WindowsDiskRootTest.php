@@ -16,6 +16,7 @@ class WindowsDiskRootTest extends TestCase
     public function test_it_uses_the_docker_mount_on_linux(): void
     {
         $this->assertSame(storage_path('mnt/f'), WindowsDiskRoot::resolve(null, 'Linux', 'F'));
+        $this->assertSame(storage_path('mnt/d'), WindowsDiskRoot::resolve(null, 'Linux', 'D', storage_path('mnt/d')));
     }
 
     public function test_it_prefers_an_explicit_root(): void

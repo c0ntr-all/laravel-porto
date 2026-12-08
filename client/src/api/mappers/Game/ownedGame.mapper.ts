@@ -19,6 +19,11 @@ export function mapOwnedGamesResponse(response: IJsonApiResponse): IGame[] {
       return []
     }
 
-    return [normalizeGame(game)]
+    return [{
+      ...normalizeGame(game),
+      achievements_unlocked: item.achievements_unlocked == null ? null : Number(item.achievements_unlocked),
+      achievements_total: item.achievements_total == null ? null : Number(item.achievements_total),
+      achievements_synced: Boolean(item.achievements_synced_at)
+    }]
   })
 }

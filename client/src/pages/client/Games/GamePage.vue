@@ -87,14 +87,30 @@
     </div>
   </div>
 
-    <GameAchievements
-      :game-id="game.id"
-      :steam-id="game.steam_id"
-    />
-
-    <section class="game-screenshots">
-      <h2 class="game-screenshots__title">Ваши скриншоты</h2>
-    </section>
+    <q-card class="game-page-tabs q-mt-lg" flat>
+      <q-tabs
+        v-model="section"
+        align="left"
+        no-caps
+        active-color="primary"
+        indicator-color="primary"
+      >
+        <q-tab name="achievements" label="Достижения" />
+        <q-tab name="screenshots" label="Скриншоты" />
+      </q-tabs>
+      <q-separator />
+      <q-tab-panels v-model="section" animated>
+        <q-tab-panel name="achievements">
+          <GameAchievements
+            :game-id="game.id"
+            :steam-id="game.steam_id"
+          />
+        </q-tab-panel>
+        <q-tab-panel name="screenshots">
+          <GameScreenshots :game-id="game.id" />
+        </q-tab-panel>
+      </q-tab-panels>
+    </q-card>
   </template>
 
   <q-card v-else class="q-mb-md" flat>
@@ -106,17 +122,20 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGameStore } from 'src/stores/modules/gameStore'
 import { useGameLibraryStore } from 'src/stores/modules/gameLibraryStore'
 import { formatGameAirDate, steamStoreUrl } from 'src/utils/game'
 import AppBackButton from 'src/components/default/AppBackButton.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 import GameAchievements from 'src/components/client/Games/GameAchievements.vue'
+import GameScreenshots from 'src/components/client/Games/GameScreenshots.vue'
 
 const props = defineProps<{
   id: string
 }>()
+
+const section = ref('achievements')
 
 const gameStore = useGameStore()
 const libraryStore = useGameLibraryStore()
@@ -235,15 +254,10 @@ watch(
   }
 }
 
-.game-screenshots {
-  margin-top: 2.5rem;
-
-  &__title {
-    margin: 0;
-    font-size: 1.35rem;
-    line-height: 1.3;
-    font-weight: 700;
-    color: #282f53;
+.game-page-tabs {
+  :deep(.game-achievements),
+  :deep(.game-screenshots) {
+    margin-top: 0;
   }
 }
 

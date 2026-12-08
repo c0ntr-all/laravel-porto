@@ -17,6 +17,9 @@ use Illuminate\Support\Carbon;
  * @property int $game_id
  * @property int $playtime_forever
  * @property Carbon|null $last_played_at
+ * @property int|null $achievements_unlocked
+ * @property int|null $achievements_total
+ * @property Carbon|null $achievements_synced_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user
@@ -33,6 +36,9 @@ class OwnedGame extends Model
         'game_id',
         'playtime_forever',
         'last_played_at',
+        'achievements_unlocked',
+        'achievements_total',
+        'achievements_synced_at',
     ];
 
     protected function casts(): array
@@ -42,6 +48,9 @@ class OwnedGame extends Model
             'game_id' => 'integer',
             'playtime_forever' => 'integer',
             'last_played_at' => 'datetime',
+            'achievements_unlocked' => 'integer',
+            'achievements_total' => 'integer',
+            'achievements_synced_at' => 'datetime',
         ];
     }
 

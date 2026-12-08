@@ -36,6 +36,15 @@ class SteamWebApiUrl
         ]);
     }
 
+    public static function userStats(int $appId, string $steamId): string
+    {
+        return self::build('user_stats', [
+            'appid' => $appId,
+            'key' => self::apiKey(),
+            'steamid' => $steamId,
+        ]);
+    }
+
     public static function ownedGames(string $steamId): string
     {
         return self::build('owned_games', [
@@ -55,6 +64,7 @@ class SteamWebApiUrl
             'player_summaries' => '/ISteamUser/GetPlayerSummaries/v0002/',
             'game_achievements' => '/IPlayerService/GetGameAchievements/v1/',
             'player_achievements' => '/ISteamUserStats/GetPlayerAchievements/v0001/',
+            'user_stats' => '/ISteamUserStats/GetUserStatsForGame/v0002/',
             'owned_games' => '/IPlayerService/GetOwnedGames/v0001/',
         ];
         $path = (string) config('steam_web_api.paths.'.$pathKey, $defaults[$pathKey] ?? '/');

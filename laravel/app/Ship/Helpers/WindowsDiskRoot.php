@@ -7,6 +7,7 @@ namespace App\Ship\Helpers;
  *
  * Docker/Linux PHP: storage/mnt/f (compose bind-mounts /mnt/f/{Music,Images,Video} there).
  * OSPanel/Windows PHP: the real drive, e.g. F:\ — paths like F:\Music stay native.
+ * Pass $linuxRoot when another drive is mounted elsewhere, e.g. storage/mnt/d.
  */
 final class WindowsDiskRoot
 {
@@ -19,8 +20,12 @@ final class WindowsDiskRoot
         );
     }
 
-    public static function resolve(mixed $configuredRoot, string $osFamily, string $drive = 'F'): string
-    {
+    public static function resolve(
+        mixed $configuredRoot,
+        string $osFamily,
+        string $drive = 'F',
+        ?string $linuxRoot = null,
+    ): string {
         $configuredRoot = is_string($configuredRoot) ? trim($configuredRoot) : '';
         if ($configuredRoot !== '') {
             return self::normalizeRoot($configuredRoot);
@@ -30,7 +35,9 @@ final class WindowsDiskRoot
             return self::driveRoot($drive);
         }
 
-        return storage_path('mnt/f');
+        $linuxRoot = is_string($linuxRoot) ? trim($linuxRoot) : '';
+
+        return $linuxRoot !== '' ? $linuxRoot : storage_path('mnt/f');
     }
 
     public static function driveRoot(string $drive): string

@@ -71,8 +71,40 @@ class SteamStorePageParserTest extends TestCase
     {
         $this->assertSame('2021-02-02', SteamReleaseDate::toDateString('Feb 2, 2021'));
         $this->assertSame('2021-02-02', SteamReleaseDate::toDateString('2 Feb, 2021'));
+        $this->assertSame('2004-11-16', SteamReleaseDate::toDateString('16 ноя. 2004 г.'));
+        $this->assertSame('2021-02-02', SteamReleaseDate::toDateString('2 февраля 2021'));
         $this->assertNull(SteamReleaseDate::toDateString('To be announced'));
+        $this->assertNull(SteamReleaseDate::toDateString('Скоро'));
         $this->assertNull(SteamReleaseDate::toDateString(null));
+    }
+
+    public function test_parses_russian_store_labels(): void
+    {
+        $html = <<<'HTML'
+            <div class="apphub_AppName">Half-Life 2</div>
+            <div class="release_date">
+                <div class="subtitle column">Дата выхода:</div>
+                <div class="date">16 ноя. 2004 г.</div>
+            </div>
+            <div class="dev_row">
+                <div class="subtitle column">Разработчик:</div>
+                <div class="summary column" id="developers_list">
+                    <a href="https://store.steampowered.com/developer/valve">Valve</a>
+                </div>
+            </div>
+            <div class="dev_row">
+                <div class="subtitle column">Издатель:</div>
+                <div class="summary column">
+                    <a href="https://store.steampowered.com/publisher/valve">Valve</a>
+                </div>
+            </div>
+        HTML;
+
+        $parsed = (new SteamStorePageParser)->parse(220, $html, 'https://store.steampowered.com/app/220?l=russian');
+
+        $this->assertSame('2004-11-16', $parsed->air_date);
+        $this->assertSame('Valve', $parsed->developer);
+        $this->assertSame('Valve', $parsed->publisher);
     }
 
     private function valheimHtml(): string

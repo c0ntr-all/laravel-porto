@@ -29,6 +29,9 @@ class OwnedGameTransformer extends TransformerAbstract
             'game_id' => $ownedGame->game_id,
             'playtime_forever' => $ownedGame->playtime_forever,
             'last_played_at' => $ownedGame->last_played_at?->format('Y-m-d H:i:s'),
+            'achievements_unlocked' => $ownedGame->achievements_unlocked,
+            'achievements_total' => $ownedGame->achievements_total,
+            'achievements_synced_at' => $ownedGame->achievements_synced_at?->format('Y-m-d H:i:s'),
             'created_at' => $ownedGame->created_at?->format('Y-m-d H:i:s'),
             'updated_at' => $ownedGame->updated_at?->format('Y-m-d H:i:s'),
         ];

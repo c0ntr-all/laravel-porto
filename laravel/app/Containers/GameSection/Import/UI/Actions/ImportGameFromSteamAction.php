@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Containers\GameSection\Import\UI\Actions;
 
+use App\Containers\AppSection\User\Models\User;
 use App\Containers\GameSection\Achievement\Tasks\UpsertGameAchievementsFromSteamTask;
 use App\Containers\GameSection\Game\Data\Repositories\GameRepository;
 use App\Containers\GameSection\Game\Models\Game;
@@ -25,6 +26,7 @@ use App\Containers\GameSection\Import\Tasks\FinalizeGameImportLogTask;
 use App\Containers\GameSection\Import\Tasks\ParseSteamStorePageTask;
 use App\Containers\GameSection\Import\Tasks\UpsertImportedGameTask;
 use App\Containers\GameSection\Import\UI\API\Requests\ImportRequest;
+use App\Containers\GameSection\PlayerAchievement\Tasks\UpsertPlayerAchievementsFromSteamTask;
 use App\Containers\GameSection\Import\UI\API\Transformers\GameImportTransformer;
 use App\Ship\Enums\ContainerAliasEnum;
 use App\Ship\Parents\Actions\BaseAction;
@@ -42,6 +44,7 @@ class ImportGameFromSteamAction extends BaseAction
         private readonly UpsertImportedGameTask $upsertImportedGameTask,
         private readonly PersistGameImageTask $persistGameImageTask,
         private readonly UpsertGameAchievementsFromSteamTask $upsertGameAchievementsFromSteamTask,
+        private readonly UpsertPlayerAchievementsFromSteamTask $upsertPlayerAchievementsFromSteamTask,
         private readonly FinalizeGameImportLogTask $finalizeGameImportLogTask,
         private readonly GameRepository $gameRepository,
     ) {}
@@ -93,6 +96,7 @@ class ImportGameFromSteamAction extends BaseAction
                 $result['was_created'],
             );
             $meta['achievements'] = $this->importAchievementCatalog($game);
+            $meta['player_achievements'] = $this->importPlayerAchievements($import, $game);
 
             return $this->finalizeGameImportLogTask->run(
                 import: $import,
@@ -183,6 +187,45 @@ class ImportGameFromSteamAction extends BaseAction
             Log::warning('game.achievements.import_failed', [
                 'game_id' => $game->id,
                 'steam_id' => $game->steam_id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return [
+                'imported' => false,
+                'error' => $exception->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function importPlayerAchievements(GameImport $import, Game $game): array
+    {
+        $user = User::query()->find($import->user_id);
+        if (! $user instanceof User || $user->steamUser === null) {
+            return [
+                'imported' => false,
+                'reason' => 'no_steam_user',
+            ];
+        }
+
+        try {
+            $result = $this->upsertPlayerAchievementsFromSteamTask->run($user, $game);
+
+            return [
+                'imported' => true,
+                'created' => $result['created'],
+                'updated' => $result['updated'],
+                'total' => $result['total'],
+                'achievements_unlocked' => $result['achievements_unlocked'],
+                'achievements_total' => $result['achievements_total'],
+            ];
+        } catch (Throwable $exception) {
+            Log::warning('game.player_achievements.import_failed', [
+                'game_id' => $game->id,
+                'steam_id' => $game->steam_id,
+                'user_id' => $user->id,
                 'error' => $exception->getMessage(),
             ]);
 

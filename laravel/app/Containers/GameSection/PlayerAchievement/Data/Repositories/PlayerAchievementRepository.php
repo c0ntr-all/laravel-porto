@@ -65,4 +65,14 @@ class PlayerAchievementRepository
             'was_created' => $playerAchievement->wasRecentlyCreated,
         ];
     }
+
+    public function updateStatValue(PlayerAchievement $playerAchievement, ?int $statValue): PlayerAchievement
+    {
+        if ($playerAchievement->stat_value !== $statValue) {
+            $playerAchievement->stat_value = $statValue;
+            $playerAchievement->save();
+        }
+
+        return $playerAchievement;
+    }
 }

@@ -8,6 +8,8 @@ use App\Containers\AppSection\User\Models\User;
 use App\Containers\GameSection\Achievement\Models\Achievement;
 use App\Containers\GameSection\Game\Models\Game;
 use App\Containers\GameSection\Import\Enums\GameImportStatusEnum;
+use App\Containers\GameSection\PlayerAchievement\Models\PlayerAchievement;
+use App\Containers\GameSection\SteamUser\Models\SteamUser;
 use App\Containers\GameSection\Import\Jobs\ImportGameFromSteamJob;
 use App\Containers\GameSection\Import\Models\GameImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -289,6 +291,114 @@ class ImportGameFromSteamTest extends TestCase
         Http::assertSent(function (Request $request): bool {
             return $request->url() === 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/3010850/ff9f928e37583a0eb0d02095756f2b5508aa0499.jpg';
         });
+    }
+
+    public function test_reimport_updates_russian_details_and_player_progress(): void
+    {
+        config()->set('steam_web_api.key', 'test-steam-key');
+        config()->set('steam_web_api.base_url', 'https://api.steampowered.com');
+        config()->set('steam_web_api.retries', 1);
+        config()->set('steam_web_api.retry_sleep_ms', 0);
+
+        SteamUser::factory()->create([
+            'user_id' => $this->user->id,
+            'steam_id' => '76561197997038451',
+        ]);
+        $game = Game::factory()->create([
+            'steam_id' => 220,
+            'name' => 'Old name',
+            'developer' => null,
+            'publisher' => null,
+            'air_date' => null,
+        ]);
+        $achievement = Achievement::factory()->create([
+            'game_id' => $game->id,
+            'steam_internal_name' => 'Spend_Energy',
+            'steam_min_progress_int' => 0,
+            'steam_max_progress_int' => 3,
+        ]);
+        PlayerAchievement::factory()->create([
+            'user_id' => $this->user->id,
+            'achievement_id' => $achievement->id,
+            'achieved' => false,
+            'unlock_time' => null,
+            'stat_value' => 1,
+        ]);
+
+        Http::fake([
+            'https://store.steampowered.com/app/220*' => Http::response($this->russianStoreHtml(), 200),
+            'https://shared.akamai.steamstatic.com/*' => Http::response('jpeg-bytes', 200, ['Content-Type' => 'image/jpeg']),
+            'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response([
+                'response' => ['achievements' => []],
+            ], 200),
+            'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/*' => Http::response([
+                'playerstats' => [
+                    'steamID' => '76561197997038451',
+                    'gameName' => 'Half-Life 2',
+                    'success' => true,
+                    'achievements' => [[
+                        'apiname' => 'Spend_Energy',
+                        'achieved' => 1,
+                        'unlocktime' => 1792241916,
+                    ]],
+                ],
+            ], 200),
+            'https://api.steampowered.com/ISteamUserStats/GetUserStatsForGame/v0002/*' => Http::response([
+                'playerstats' => [
+                    'stats' => [[
+                        'name' => 'STAT_Spend_Energy',
+                        'value' => 2,
+                    ]],
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/games/imports', ['steam_id' => 220])
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.was_created', false)
+            ->assertJsonPath('data.meta.after.air_date', '2004-11-16')
+            ->assertJsonPath('data.meta.after.developer', 'Valve')
+            ->assertJsonPath('data.meta.after.publisher', 'Valve')
+            ->assertJsonPath('data.meta.player_achievements.imported', true)
+            ->assertJsonPath('data.meta.player_achievements.updated', 1);
+
+        $this->assertDatabaseHas('games', [
+            'id' => $game->id,
+            'name' => 'Half-Life 2',
+            'air_date' => '2004-11-16',
+            'developer' => 'Valve',
+            'publisher' => 'Valve',
+        ]);
+
+        $player = PlayerAchievement::query()
+            ->where('user_id', $this->user->id)
+            ->where('achievement_id', $achievement->id)
+            ->first();
+        $this->assertNotNull($player);
+        $this->assertTrue($player->achieved);
+        $this->assertSame(2, $player->stat_value);
+        $this->assertNotNull($player->unlock_time);
+    }
+
+    private function russianStoreHtml(): string
+    {
+        return <<<'HTML'
+            <div class="apphub_AppName">Half-Life 2</div>
+            <img class="game_header_image_full" src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/220/header.jpg">
+            <div class="release_date">
+                <div class="subtitle column">Дата выхода:</div>
+                <div class="date">16 ноя. 2004 г.</div>
+            </div>
+            <div class="dev_row">
+                <div class="subtitle column">Разработчик:</div>
+                <div class="summary column"><a>Valve</a></div>
+            </div>
+            <div class="dev_row">
+                <div class="subtitle column">Издатель:</div>
+                <div class="summary column"><a>Valve</a></div>
+            </div>
+        HTML;
     }
 
     private function storeHtml(string $name, string $date): string

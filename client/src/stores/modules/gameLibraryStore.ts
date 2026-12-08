@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { gameAchievementApi } from 'src/api/requests/gameAchievementApi'
 import { ownedGameApi } from 'src/api/requests/ownedGameApi'
 import { mapOwnedGamesResponse } from 'src/api/mappers/Game/ownedGame.mapper'
 import { IGame } from 'src/types/Game'
@@ -11,6 +12,7 @@ export const useGameLibraryStore = defineStore('gameLibrary', () => {
   const isAdding = ref(false)
   const membership = ref<Record<string, boolean>>({})
   const membershipLoadingId = ref<string | null>(null)
+  const syncingGameId = ref<string | null>(null)
 
   let listRequestId = 0
   let membershipRequestId = 0
@@ -83,6 +85,40 @@ export const useGameLibraryStore = defineStore('gameLibrary', () => {
     }
   }
 
+  async function syncAchievements(gameId: string): Promise<boolean> {
+    if (syncingGameId.value) {
+      return false
+    }
+
+    syncingGameId.value = gameId
+
+    try {
+      const response = await gameAchievementApi.importPlayerAchievements(gameId)
+      const unlocked = Number(response.meta?.achievements_unlocked ?? 0)
+      const total = Number(response.meta?.achievements_total ?? 0)
+
+      games.value = games.value.map(game => {
+        if (game.id !== gameId) {
+          return game
+        }
+
+        return {
+          ...game,
+          achievements_unlocked: unlocked,
+          achievements_total: total,
+          achievements_synced: true
+        }
+      })
+
+      return true
+    } catch (error) {
+      notifyGameApiError(error)
+      return false
+    } finally {
+      syncingGameId.value = null
+    }
+  }
+
   async function addToLibrary(gameId: string): Promise<boolean> {
     if (membership.value[gameId] || isAdding.value) {
       return membership.value[gameId] === true
@@ -112,7 +148,9 @@ export const useGameLibraryStore = defineStore('gameLibrary', () => {
     isAdding,
     membership,
     membershipLoadingId,
+    syncingGameId,
     getLibrary,
+    syncAchievements,
     loadMembership,
     addToLibrary
   }

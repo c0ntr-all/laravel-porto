@@ -143,7 +143,7 @@ class SteamStorePageParser
                 ".//*[contains(concat(' ', normalize-space(@class), ' '), ' subtitle ')]",
                 $row,
             ));
-            if ($subtitle === null || ! str_contains(mb_strtolower($subtitle), mb_strtolower($label))) {
+            if ($subtitle === null || ! $this->subtitleMatches($subtitle, $label)) {
                 continue;
             }
 
@@ -167,6 +167,24 @@ class SteamStorePageParser
         }
 
         return null;
+    }
+
+    private function subtitleMatches(string $subtitle, string $label): bool
+    {
+        $needles = match ($label) {
+            'developer' => ['developer', 'разработчик'],
+            'publisher' => ['publisher', 'издатель'],
+            default => [mb_strtolower($label)],
+        };
+        $subtitle = mb_strtolower($subtitle);
+
+        foreach ($needles as $needle) {
+            if (str_contains($subtitle, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function metaContent(DOMXPath $xpath, string $attribute, string $value): ?string

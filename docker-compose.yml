@@ -13,6 +13,8 @@ services:
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Music:/var/www/laravel/storage/mnt/f/Music
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Images:/var/www/laravel/storage/mnt/f/Images
             - ${WINDOWS_F_MOUNT:-/mnt/f}/Video:/var/www/laravel/storage/mnt/f/Video
+            # D:\Steam\userdata\...\760\remote\{appid}\screenshots. PHP streams the files.
+            - ${STEAM_SCREENSHOTS_MOUNT:-/mnt/d/Steam/userdata/36772723/760/remote}:/var/www/laravel/storage/mnt/d/Steam/userdata/36772723/760/remote:ro
         networks:
             - app-network
         extra_hosts:

@@ -7,6 +7,7 @@ namespace App\Containers\GameSection\PlayerAchievement\Tests\Functional;
 use App\Containers\AppSection\User\Models\User;
 use App\Containers\GameSection\Achievement\Models\Achievement;
 use App\Containers\GameSection\Game\Models\Game;
+use App\Containers\GameSection\OwnedGame\Models\OwnedGame;
 use App\Containers\GameSection\PlayerAchievement\Models\PlayerAchievement;
 use App\Containers\GameSection\SteamUser\Models\SteamUser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +50,11 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
             'steam_internal_name' => 'Spend_Energy',
             'steam_localized_name' => 'Catalog name',
         ]);
+        OwnedGame::factory()->create([
+            'user_id' => $this->user->id,
+            'game_id' => $game->id,
+            'playtime_forever' => 0,
+        ]);
 
         Http::fake([
             'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/*' => Http::response($this->playerPayload(), 200),
@@ -63,7 +69,16 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
             ->assertJsonPath('meta.created', 1)
             ->assertJsonPath('meta.skipped', 0)
             ->assertJsonPath('meta.catalog_imported', false)
-            ->assertJsonPath('meta.game_name', 'Gears of War: E-Day');
+            ->assertJsonPath('meta.game_name', 'Gears of War: E-Day')
+            ->assertJsonPath('meta.achievements_unlocked', 1)
+            ->assertJsonPath('meta.achievements_total', 1);
+
+        $this->assertDatabaseHas('game_owned_games', [
+            'user_id' => $this->user->id,
+            'game_id' => $game->id,
+            'achievements_unlocked' => 1,
+            'achievements_total' => 1,
+        ]);
 
         $this->assertDatabaseHas('game_player_achievements', [
             'user_id' => $this->user->id,
@@ -90,6 +105,14 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
         Http::fake([
             'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/*' => Http::response($this->catalogPayload(), 200),
             'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/*' => Http::response($this->playerPayload(), 200),
+            'https://api.steampowered.com/ISteamUserStats/GetUserStatsForGame/v0002/*' => Http::response([
+                'playerstats' => [
+                    'stats' => [[
+                        'name' => 'STAT_Spend_Energy',
+                        'value' => 1200,
+                    ]],
+                ],
+            ], 200),
             'https://cdn.cloudflare.steamstatic.com/*' => Http::response('icon-bytes', 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
@@ -98,11 +121,16 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.catalog_imported', true)
             ->assertJsonPath('meta.created', 1)
-            ->assertJsonPath('meta.skipped', 0);
+            ->assertJsonPath('meta.skipped', 0)
+            ->assertJsonPath('data.0.attributes.stat_value', 1200);
 
         $this->assertDatabaseHas('game_achievements', [
             'game_id' => $game->id,
             'steam_internal_name' => 'Spend_Energy',
+        ]);
+        $this->assertDatabaseHas('game_player_achievements', [
+            'user_id' => $this->user->id,
+            'stat_value' => 1200,
         ]);
         $this->assertSame(1, PlayerAchievement::query()->count());
     }
@@ -127,6 +155,75 @@ class ImportPlayerAchievementsFromSteamTest extends TestCase
             ->assertJsonPath('meta.total', 0);
 
         $this->assertDatabaseCount('game_player_achievements', 0);
+    }
+
+    public function test_game_without_stats_is_stored_as_zero_progress(): void
+    {
+        $game = Game::factory()->create(['steam_id' => 3010850]);
+        Achievement::factory()->create([
+            'game_id' => $game->id,
+            'steam_internal_name' => 'Spend_Energy',
+        ]);
+        OwnedGame::factory()->create([
+            'user_id' => $this->user->id,
+            'game_id' => $game->id,
+            'playtime_forever' => 0,
+        ]);
+
+        Http::fake([
+            'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/*' => Http::response([
+                'playerstats' => [
+                    'success' => false,
+                    'error' => 'Requested app has no stats',
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/games/'.$game->id.'/player-achievements/import')
+            ->assertOk()
+            ->assertJsonPath('meta.achievements_total', 0)
+            ->assertJsonPath('meta.achievements_unlocked', 0);
+
+        $this->assertDatabaseHas('game_owned_games', [
+            'user_id' => $this->user->id,
+            'game_id' => $game->id,
+            'achievements_unlocked' => 0,
+            'achievements_total' => 0,
+        ]);
+    }
+
+    public function test_http_400_without_stats_is_stored_as_zero_progress(): void
+    {
+        $game = Game::factory()->create(['steam_id' => 39690]);
+        Achievement::factory()->create([
+            'game_id' => $game->id,
+            'steam_internal_name' => 'Spend_Energy',
+        ]);
+        OwnedGame::factory()->create([
+            'user_id' => $this->user->id,
+            'game_id' => $game->id,
+            'playtime_forever' => 0,
+        ]);
+
+        Http::fake([
+            'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/*' => Http::response([
+                'playerstats' => [
+                    'success' => false,
+                    'error' => 'Requested app has no stats',
+                ],
+            ], 400),
+        ]);
+
+        $this->actingAs($this->user, 'api')
+            ->postJson('/api/v1/games/'.$game->id.'/player-achievements/import')
+            ->assertOk()
+            ->assertJsonPath('meta.achievements_total', 0);
+
+        $this->assertDatabaseHas('game_owned_games', [
+            'game_id' => $game->id,
+            'achievements_total' => 0,
+        ]);
     }
 
     public function test_requires_linked_steam_user(): void

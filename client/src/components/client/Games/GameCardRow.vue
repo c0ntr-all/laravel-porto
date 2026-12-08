@@ -25,6 +25,12 @@
     <div class="game-card-row__body">
       <div class="game-card-row__title" :title="game.name">{{ game.name }}</div>
       <div class="game-card-row__date">{{ airDate || 'Дата не указана' }}</div>
+      <GameLibraryProgress
+        :game="game"
+        :can-sync="canSync"
+        :syncing="syncing"
+        @sync="emit('sync')"
+      />
     </div>
   </router-link>
 </template>
@@ -33,9 +39,19 @@
 import { computed } from 'vue'
 import { IGame } from 'src/types/Game'
 import { formatGameAirDate } from 'src/utils/game'
+import GameLibraryProgress from 'src/components/client/Games/GameLibraryProgress.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   game: IGame
+  canSync?: boolean
+  syncing?: boolean
+}>(), {
+  canSync: false,
+  syncing: false
+})
+
+const emit = defineEmits<{
+  sync: []
 }>()
 
 const airDate = computed(() => formatGameAirDate(props.game.air_date))

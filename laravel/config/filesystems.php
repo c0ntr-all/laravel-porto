@@ -61,6 +61,16 @@ return [
             'root' => \App\Ship\Helpers\WindowsDiskRoot::fromEnv(),
             'url' => env('APP_URL').'/storage/mnt/f',
         ],
+        'steam_screenshots' => [
+            'driver' => 'local',
+            'root' => \App\Ship\Helpers\WindowsDiskRoot::resolve(
+                env('STEAM_SCREENSHOTS_DISK_ROOT'),
+                PHP_OS_FAMILY,
+                (string) env('STEAM_SCREENSHOTS_DRIVE', 'D'),
+                storage_path('mnt/d'),
+            ),
+            'throw' => false,
+        ],
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

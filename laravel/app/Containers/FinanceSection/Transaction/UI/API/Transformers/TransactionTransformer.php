@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Containers\FinanceSection\Transaction\UI\API\Transformers;
 
+use App\Containers\FinanceSection\BonusTransaction\Models\BonusTransaction;
 use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
@@ -30,6 +31,9 @@ class TransactionTransformer extends TransformerAbstract
             'balance_after_transaction' => $transaction->balance_after_transaction,
             'date' => $transaction->date?->format(Transaction::DATE_FORMAT),
             'time' => $transaction->formattedTime(),
+            'note' => $transaction->note,
+            'spending_category' => $transaction->effectiveSpendingCategory(),
+            'bonuses' => $this->bonuses($transaction),
             'created_at' => $transaction->created_at?->format(Transaction::TIMESTAMP_FORMAT),
             'updated_at' => $transaction->updated_at?->format(Transaction::TIMESTAMP_FORMAT),
         ];
@@ -49,5 +53,25 @@ class TransactionTransformer extends TransformerAbstract
             'name' => $model->name,
             'key' => $model->key,
         ];
+    }
+
+    /**
+     * @return list<array{id: string, name: string, income: string, outcome: string}>
+     */
+    private function bonuses(Transaction $transaction): array
+    {
+        if (! $transaction->relationLoaded('bonusTransactions')) {
+            return [];
+        }
+
+        return $transaction->bonusTransactions
+            ->map(fn (BonusTransaction $bonus): array => [
+                'id' => (string) $bonus->id,
+                'name' => $bonus->name,
+                'income' => (string) $bonus->income,
+                'outcome' => (string) $bonus->outcome,
+            ])
+            ->values()
+            ->all();
     }
 }

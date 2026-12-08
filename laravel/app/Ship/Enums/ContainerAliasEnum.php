@@ -70,6 +70,7 @@ enum ContainerAliasEnum: string
     case FINANCE_CORRESPONDENT = 'finance_correspondents';
     case FINANCE_OPERATION_TYPE = 'finance_operation_types';
     case FINANCE_BONUS_TRANSACTION = 'finance_bonuses_transactions';
+    case FINANCE_SPENDING_CATEGORY = 'finance_spending_categories';
 
     public function getContainerMessage(): string
     {
@@ -122,6 +123,7 @@ enum ContainerAliasEnum: string
             self::FINANCE_CORRESPONDENT => 'Корреспондент',
             self::FINANCE_OPERATION_TYPE => 'Тип операции',
             self::FINANCE_BONUS_TRANSACTION => 'Бонусная операция',
+            self::FINANCE_SPENDING_CATEGORY => 'Вид трат',
         };
     }
 

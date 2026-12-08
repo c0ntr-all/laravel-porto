@@ -6,12 +6,14 @@ namespace App\Containers\FinanceSection\Correspondent\Models;
 
 use App\Containers\AppSection\User\Models\Traits\HasUser;
 use App\Containers\AppSection\User\Models\User;
+use App\Containers\FinanceSection\SpendingCategory\Models\SpendingAssignment;
 use App\Containers\FinanceSection\Transaction\Models\Transaction;
 use App\Ship\Enums\ContainerAliasEnum;
 use App\Ship\Models\ActivityLoggableModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -49,6 +51,11 @@ class Correspondent extends ActivityLoggableModel
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    public function spendingAssignment(): MorphOne
+    {
+        return $this->morphOne(SpendingAssignment::class, 'spendable');
     }
 
     public function resolveRouteBinding($value, $field = null)

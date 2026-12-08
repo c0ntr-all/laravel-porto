@@ -67,6 +67,26 @@ export function formatTransactionAmount (
   return `${sign}${formatted}${currencyUnit(transaction.currency)}`
 }
 
+export function formatMoney (
+  amount: string | number | null,
+  currency: string | null = 'RUB'
+): string {
+  const value = typeof amount === 'number' ? amount : Number(amount)
+  if (!Number.isFinite(value)) return `0,00${currencyUnit(currency)}`
+
+  return `${amountFormat.format(Math.abs(value))}${currencyUnit(currency)}`
+}
+
+export function operationsCountLabel (count: number): string {
+  const mod10 = count % 10
+  const mod100 = count % 100
+
+  if (mod10 === 1 && mod100 !== 11) return `${count} операция`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} операции`
+
+  return `${count} операций`
+}
+
 export function formatTransactionBalance (
   amount: string | null,
   currency: string | null

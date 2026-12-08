@@ -15,5 +15,6 @@ final readonly class ImportExpensesResult
         public array $transactions,
         public int $correspondentsCreated,
         public int $operationTypesCreated,
+        public int $skipped = 0,
     ) {}
 }

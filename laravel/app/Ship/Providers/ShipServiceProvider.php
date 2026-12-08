@@ -89,6 +89,7 @@ class ShipServiceProvider extends ServiceProvider
             ContainerAliasEnum::FINANCE_CORRESPONDENT->value => 'App\Containers\FinanceSection\Correspondent\Models\Correspondent',
             ContainerAliasEnum::FINANCE_OPERATION_TYPE->value => 'App\Containers\FinanceSection\OperationType\Models\OperationType',
             ContainerAliasEnum::FINANCE_BONUS_TRANSACTION->value => 'App\Containers\FinanceSection\BonusTransaction\Models\BonusTransaction',
+            ContainerAliasEnum::FINANCE_SPENDING_CATEGORY->value => 'App\Containers\FinanceSection\SpendingCategory\Models\SpendingCategory',
             // JSON:API resource names that may have been stored as morph types
             'albums' => 'App\Containers\GallerySection\Album\Models\Album',
             'images' => 'App\Containers\GallerySection\Image\Models\Image',

@@ -29,14 +29,36 @@ const routes: RouteRecordRaw[] = [{
     alias: '/lifelog'
   }, {
     path: '/finance',
-    component: () => import('pages/client/Finance/FinancePage.vue'),
+    component: () => import('layouts/PageLayout.vue'),
     meta: {
       title: 'Финансы',
       icon: 'account_balance_wallet',
-      menu: true
+      menu: true,
+      exact: false
     },
-    name: 'finance',
-    alias: '/finance'
+    children: [{
+      path: '',
+      name: 'finance',
+      component: () => import('pages/client/Finance/FinancePage.vue')
+    }, {
+      path: 'correspondents',
+      name: 'finance-correspondents',
+      component: () => import('pages/client/Finance/FinanceCorrespondentsPage.vue'),
+      meta: {
+        title: 'Correspondents',
+        icon: 'groups',
+        menu: true
+      }
+    }, {
+      path: 'spending-categories',
+      name: 'finance-spending-categories',
+      component: () => import('pages/client/Finance/FinanceSpendingCategoriesPage.vue'),
+      meta: {
+        title: 'Виды трат',
+        icon: 'sell',
+        menu: true
+      }
+    }]
   }, {
     path: '/notes',
     component: () => import('layouts/PageLayout.vue'),
@@ -302,6 +324,10 @@ const routes: RouteRecordRaw[] = [{
       },
       redirect: { name: 'games-library' },
       children: [{
+        path: '/games/my/profile',
+        name: 'games-profile',
+        component: () => import('pages/client/Games/GamesProfilePage.vue')
+      }, {
         path: '/games/my/library',
         name: 'games-library',
         component: () => import('pages/client/Games/GamesLibraryPage.vue')

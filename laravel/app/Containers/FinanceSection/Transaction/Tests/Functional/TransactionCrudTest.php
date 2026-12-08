@@ -152,6 +152,42 @@ class TransactionCrudTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_user_can_save_and_clear_transaction_note(): void
+    {
+        $transaction = Transaction::factory()->create([
+            'user_id' => $this->user->id,
+        ]);
+
+        $this->actingAs($this->user, 'api')
+            ->patchJson('/api/v1/finance/transactions/'.$transaction->id.'/note', [
+                'note' => '  Оплата квартиры  ',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.note', 'Оплата квартиры');
+
+        $this->actingAs($this->user, 'api')
+            ->getJson('/api/v1/finance/transactions/'.$transaction->id)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.note', 'Оплата квартиры');
+
+        $this->actingAs($this->user, 'api')
+            ->patchJson('/api/v1/finance/transactions/'.$transaction->id.'/note', [
+                'note' => '   ',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.note', null);
+
+        $other = Transaction::factory()->create([
+            'user_id' => User::factory(),
+        ]);
+
+        $this->actingAs($this->user, 'api')
+            ->patchJson('/api/v1/finance/transactions/'.$other->id.'/note', [
+                'note' => 'чужая',
+            ])
+            ->assertNotFound();
+    }
+
     public function test_transaction_update_is_not_available(): void
     {
         $transaction = Transaction::factory()->create([

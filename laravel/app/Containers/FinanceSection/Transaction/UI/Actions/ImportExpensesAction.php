@@ -57,6 +57,7 @@ class ImportExpensesAction extends UseCaseAction
                 'created' => count($result->transactions),
                 'correspondents_created' => $result->correspondentsCreated,
                 'operation_types_created' => $result->operationTypesCreated,
+                'skipped' => $result->skipped,
             ],
             'meta' => [
                 'message' => 'Expenses imported successfully!',

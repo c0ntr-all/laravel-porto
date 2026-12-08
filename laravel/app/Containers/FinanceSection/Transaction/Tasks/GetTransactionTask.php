@@ -11,7 +11,12 @@ class GetTransactionTask extends ParentTask
 {
     public function run(Transaction $transaction): Transaction
     {
-        $transaction->load(['correspondent', 'operationType']);
+        $transaction->load([
+            'correspondent.spendingAssignment.category',
+            'operationType',
+            'spendingAssignment.category',
+            'bonusTransactions',
+        ]);
 
         return $transaction;
     }

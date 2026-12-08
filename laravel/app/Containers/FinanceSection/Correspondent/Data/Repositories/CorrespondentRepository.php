@@ -26,6 +26,7 @@ class CorrespondentRepository
             ])
             ->allowedSorts(['name', 'key', 'created_at', 'id'])
             ->defaultSort('name')
+            ->with(['spendingAssignment.category'])
             ->get();
     }
 

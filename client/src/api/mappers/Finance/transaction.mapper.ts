@@ -2,7 +2,19 @@ import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirection
 import { TransactionOperationTypeEnum } from 'src/enums/Finance/TransactionOperationTypeEnum'
 import { TransactionPaymentTypeEnum } from 'src/enums/Finance/TransactionPaymentTypeEnum'
 import { TransactionStateEnum } from 'src/enums/Finance/TransactionStateEnum'
-import { IFinanceImportResult, IFinanceJsonlImportResult, IFinanceTransaction, IJsonApiResponse } from 'src/types'
+import {
+  IFinanceAssignedCategory,
+  IFinanceBonus,
+  IFinanceDirectoryItem,
+  IFinanceFlowBucket,
+  IFinanceImportResult,
+  IFinanceJsonlImportResult,
+  IFinanceSpendingCategory,
+  IFinanceSpendingSlice,
+  IFinanceSummary,
+  IFinanceTransaction,
+  IJsonApiResponse
+} from 'src/types'
 import { transactionOperationLabel } from 'src/utils/Finance/transaction'
 import { mapResponse } from 'src/utils/jsonApiMapper'
 
@@ -93,6 +105,9 @@ export function normalizeTransaction (raw: Record<string, unknown>): IFinanceTra
     balance_after_transaction: asDecimal(raw.balance_after_transaction),
     date: asString(raw.date) ?? '',
     time: asString(raw.time),
+    note: asString(raw.note),
+    spending_category: asAssignedCategory(raw.spending_category),
+    bonuses: asBonuses(raw.bonuses),
     created_at: asString(raw.created_at),
     updated_at: asString(raw.updated_at)
   }
@@ -107,8 +122,116 @@ export function mapFinanceImportResponse (payload: unknown): IFinanceImportResul
     created: asCount(data.created),
     counterpartiesCreated: asCount(data.counterparties_created),
     operationTypesCreated: asCount(data.operation_types_created),
+    skipped: asCount(data.skipped),
     message: asString(meta.message) ?? ''
   }
+}
+
+function asBonuses (value: unknown): IFinanceBonus[] {
+  if (!Array.isArray(value)) return []
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+
+    const bonus = item as Record<string, unknown>
+    const id = asString(bonus.id)
+    if (!id) return []
+
+    return [{
+      id,
+      name: asString(bonus.name) ?? '',
+      income: asDecimal(bonus.income) ?? '0.00',
+      outcome: asDecimal(bonus.outcome) ?? '0.00'
+    }]
+  })
+}
+
+function asBucket (value: unknown): IFinanceFlowBucket {
+  const bucket = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+
+  return {
+    amount: asDecimal(bucket.amount) ?? '0.00',
+    count: asCount(bucket.count)
+  }
+}
+
+export function mapFinanceSummary (payload: unknown): IFinanceSummary {
+  const body = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+  const data = body.data && typeof body.data === 'object' ? body.data as Record<string, unknown> : {}
+
+  return {
+    income: asBucket(data.income),
+    expense: asBucket(data.expense),
+    transfer: asBucket(data.transfer),
+    categories: asSpendingSlices(data.categories)
+  }
+}
+
+export function mapDirectoryResponse (response: IJsonApiResponse): IFinanceDirectoryItem[] {
+  return mapResponse(response).flatMap((item) => {
+    const id = typeof item.id === 'string' || typeof item.id === 'number' ? String(item.id) : ''
+    if (!id) return []
+
+    return [{
+      id,
+      name: asString(item.name) ?? '',
+      key: asString(item.key) ?? '',
+      spending_category: asAssignedCategory(item.spending_category)
+    }]
+  })
+}
+
+export function mapSpendingCategoriesResponse (response: IJsonApiResponse): IFinanceSpendingCategory[] {
+  return mapResponse(response).flatMap((item) => {
+    const id = typeof item.id === 'string' || typeof item.id === 'number' ? String(item.id) : ''
+    if (!id) return []
+
+    return [{
+      id,
+      name: asString(item.name) ?? '',
+      icon: asString(item.icon) ?? 'category',
+      created_at: asString(item.created_at),
+      updated_at: asString(item.updated_at)
+    }]
+  })
+}
+
+function asAssignedCategory (value: unknown): IFinanceAssignedCategory | null {
+  if (!value || typeof value !== 'object') return null
+
+  const category = value as Record<string, unknown>
+  const id = typeof category.id === 'string' || typeof category.id === 'number' ? String(category.id) : ''
+  if (!id) return null
+
+  const source = asString(category.source)
+
+  return {
+    id,
+    name: asString(category.name) ?? '',
+    icon: asString(category.icon) ?? 'category',
+    source: source === 'transaction' || source === 'correspondent' ? source : null
+  }
+}
+
+function asSpendingSlices (value: unknown): IFinanceSpendingSlice[] {
+  if (!Array.isArray(value)) return []
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+
+    const slice = item as Record<string, unknown>
+    const id = slice.id == null || slice.id === ''
+      ? null
+      : (typeof slice.id === 'string' || typeof slice.id === 'number' ? String(slice.id) : null)
+
+    return [{
+      id,
+      name: asString(slice.name) ?? 'Без вида',
+      icon: asString(slice.icon) ?? 'category',
+      amount: asDecimal(slice.amount) ?? '0.00',
+      count: asCount(slice.count)
+    }]
+  })
 }
 
 export function mapFinanceJsonlImportResponse (payload: unknown): IFinanceJsonlImportResult {

@@ -1,15 +1,22 @@
 <template>
   <div class="finance-page">
-    <div class="finance-page__toolbar">
-      <q-btn-toggle
-        v-model="direction"
-        no-caps
-        unelevated
-        toggle-color="primary"
-        color="white"
-        text-color="primary"
-        :options="directionFilterOptions"
+    <div class="finance-page__charts">
+      <FinanceFlowChart :summary="store.summary" :loading="store.isSummaryLoading" />
+      <FinanceSpendingChart
+        :categories="store.summary.categories"
+        :loading="store.isSummaryLoading"
       />
+    </div>
+
+    <FinanceFiltersBar
+      :filters="filters"
+      :correspondents="store.correspondents"
+      :operation-types="store.operationTypes"
+      :spending-categories="store.spendingCategories"
+      @update="publish"
+    />
+
+    <div class="finance-page__toolbar">
       <q-space />
       <q-btn
         outline
@@ -46,9 +53,13 @@
         v-for="item in store.items"
         :key="item.id"
         :transaction="item"
+        :categories="store.spendingCategories"
         :opening="openingId === item.id"
+        :assigning="assigningId === item.id"
+        @open="openTransaction"
         @edit="openEdit"
         @remove="confirmRemove"
+        @assign="assignTransaction(item, $event)"
       />
 
       <div v-if="store.hasMore" ref="sentinel" class="finance-page__sentinel" />
@@ -60,8 +71,8 @@
 
     <AppNoResultsPlug
       v-else
-      title="Пока нет операций"
-      body="Добавьте расход или доход"
+      :title="emptyTitle"
+      :body="emptyBody"
     />
 
     <AppModal
@@ -118,52 +129,88 @@
         />
       </template>
     </AppModal>
+
+    <FinanceTransactionDialog
+      :model-value="Boolean(transactionId)"
+      :transaction="detail"
+      :categories="store.spendingCategories"
+      :loading="detailLoading"
+      :saving="store.isSaving"
+      :assigning="detail ? assigningId === detail.id : false"
+      @update:model-value="onDetailToggle"
+      @save="onSaveNote"
+      @assign="assignOpenTransaction"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Dialog } from 'quasar'
 import { useFinanceStore } from 'src/stores/modules/financeStore'
+import { useFinanceFilters } from 'src/composables/useFinanceFilters'
 import { useScrollSentinel } from 'src/composables/useScrollSentinel'
-import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirectionEnum'
 import { IFinanceTransaction, IFinanceTransactionPayload } from 'src/types'
+import { filtersActive } from 'src/utils/Finance/filters'
 import FinanceCsvImportDialog from 'src/components/client/Finance/FinanceCsvImportDialog.vue'
+import FinanceFiltersBar from 'src/components/client/Finance/FinanceFiltersBar.vue'
+import FinanceFlowChart from 'src/components/client/Finance/FinanceFlowChart.vue'
+import FinanceSpendingChart from 'src/components/client/Finance/FinanceSpendingChart.vue'
 import FinanceJsonlImportDialog from 'src/components/client/Finance/FinanceJsonlImportDialog.vue'
 import FinanceTransactionCard from 'src/components/client/Finance/FinanceTransactionCard.vue'
+import FinanceTransactionDialog from 'src/components/client/Finance/FinanceTransactionDialog.vue'
 import FinanceTransactionForm from 'src/components/client/Finance/FinanceTransactionForm.vue'
 import AppModal from 'src/components/default/AppModal.vue'
 import AppNoResultsPlug from 'src/components/default/AppNoResultsPlug.vue'
 
-type DirectionFilter = 'all' | TransactionDirectionEnum
-
 const store = useFinanceStore()
-const direction = ref<DirectionFilter>('all')
+const { filters, transactionId, publish, setTransaction } = useFinanceFilters()
 const formOpen = ref(false)
 const importOpen = ref(false)
 const jsonlOpen = ref(false)
 const editing = ref<IFinanceTransaction | null>(null)
 const openingId = ref<string | null>(null)
+const detail = ref<IFinanceTransaction | null>(null)
+const detailLoading = ref(false)
+const assigningId = ref<string | null>(null)
 
-const directionFilterOptions = [
-  { label: 'Все', value: 'all' },
-  { label: 'Расходы', value: TransactionDirectionEnum.Expense },
-  { label: 'Доходы', value: TransactionDirectionEnum.Income }
-]
+const emptyTitle = computed(() => filtersActive(filters.value) ? 'Нет операций по фильтрам' : 'Пока нет операций')
+const emptyBody = computed(() => filtersActive(filters.value)
+  ? 'Измените период, корреспондента или тип операции'
+  : 'Добавьте расход или доход')
 
 const { sentinel } = useScrollSentinel(
   () => { void store.load(true) },
   () => store.hasMore && !store.isLoading && !store.isLoadingMore
 )
 
-watch(direction, (value) => {
-  store.setDirection(value === 'all' ? null : value)
-  void store.load()
-})
+watch(transactionId, async (id) => {
+  if (!id) {
+    detail.value = null
+    detailLoading.value = false
+    return
+  }
+
+  detailLoading.value = true
+  const fresh = await store.fetchTransaction(id)
+  if (transactionId.value !== id) return
+
+  detailLoading.value = false
+  if (!fresh) {
+    setTransaction(null)
+    return
+  }
+
+  detail.value = fresh
+}, { immediate: true })
 
 function openCreate (): void {
   editing.value = null
   formOpen.value = true
+}
+
+function openTransaction (transaction: IFinanceTransaction): void {
+  setTransaction(transaction.id)
 }
 
 async function openEdit (transaction: IFinanceTransaction): Promise<void> {
@@ -186,7 +233,9 @@ function confirmRemove (transaction: IFinanceTransaction): void {
     ok: { label: 'Удалить', color: 'negative', flat: true },
     persistent: true
   }).onOk(() => {
-    void store.deleteTransaction(transaction.id)
+    void store.deleteTransaction(transaction.id).then((ok) => {
+      if (ok && transactionId.value === transaction.id) setTransaction(null)
+    })
   })
 }
 
@@ -198,12 +247,52 @@ async function onSubmit (payload: IFinanceTransactionPayload): Promise<void> {
   if (ok) formOpen.value = false
 }
 
-store.setDirection(direction.value === 'all' ? null : direction.value)
-void store.load()
+async function assignTransaction (transaction: IFinanceTransaction, categoryId: string | null): Promise<void> {
+  assigningId.value = transaction.id
+  const fresh = await store.assignSpendingCategory({
+    spendingCategoryId: categoryId,
+    spendableType: 'finance_transactions',
+    spendableId: transaction.id
+  })
+  assigningId.value = null
+  if (fresh && detail.value?.id === fresh.id) detail.value = fresh
+}
+
+function assignOpenTransaction (categoryId: string | null): void {
+  if (!detail.value) return
+  void assignTransaction(detail.value, categoryId)
+}
+
+function onDetailToggle (open: boolean): void {
+  if (!open) setTransaction(null)
+}
+
+async function onSaveNote (note: string | null): Promise<void> {
+  if (!detail.value) return
+
+  const fresh = await store.saveNote(detail.value.id, note)
+  if (fresh) detail.value = fresh
+}
+
+onMounted(() => {
+  void store.loadDirectories()
+})
 </script>
 
 <style lang="scss" scoped>
 .finance-page {
+  &__charts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 16px;
+    margin-bottom: 16px;
+
+    :deep(.flow-chart) {
+      height: 100%;
+      margin-bottom: 0;
+    }
+  }
+
   &__toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -226,6 +315,12 @@ void store.load()
 
   &__sentinel {
     height: 1px;
+  }
+}
+
+@media (max-width: 980px) {
+  .finance-page__charts {
+    grid-template-columns: 1fr;
   }
 }
 </style>

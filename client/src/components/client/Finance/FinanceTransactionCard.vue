@@ -5,6 +5,9 @@
       `finance-card--${tone}`,
       `finance-card--${transaction.state}`
     ]"
+    tabindex="0"
+    @click="emit('open', transaction)"
+    @keydown.enter.prevent="emit('open', transaction)"
   >
     <div class="finance-card__icon" aria-hidden="true">
       <q-icon :name="icon" size="22px" />
@@ -43,7 +46,14 @@
       </div>
     </div>
 
-    <div class="finance-card__actions">
+    <div class="finance-card__actions" @click.stop>
+      <FinanceSpendingMenu
+        :categories="categories"
+        :selected-id="directCategoryId"
+        :inherited-label="inheritedLabel"
+        :loading="assigning"
+        @select="emit('assign', $event)"
+      />
       <q-btn
         flat
         round
@@ -71,7 +81,8 @@
 import { computed } from 'vue'
 import { TransactionDirectionEnum } from 'src/enums/Finance/TransactionDirectionEnum'
 import { TransactionStateEnum } from 'src/enums/Finance/TransactionStateEnum'
-import { IFinanceTransaction } from 'src/types'
+import { IFinanceSpendingCategory, IFinanceTransaction } from 'src/types'
+import FinanceSpendingMenu from 'src/components/client/Finance/FinanceSpendingMenu.vue'
 import {
   formatTransactionAmount,
   formatTransactionBalance,
@@ -90,13 +101,29 @@ interface CardMeta {
 
 const props = defineProps<{
   transaction: IFinanceTransaction
+  categories?: IFinanceSpendingCategory[]
   opening?: boolean
+  assigning?: boolean
 }>()
 
 const emit = defineEmits<{
+  open: [transaction: IFinanceTransaction]
   edit: [transaction: IFinanceTransaction]
   remove: [transaction: IFinanceTransaction]
+  assign: [categoryId: string | null]
 }>()
+
+const categories = computed(() => props.categories ?? [])
+const directCategoryId = computed(() => (
+  props.transaction.spending_category?.source === 'transaction'
+    ? props.transaction.spending_category.id
+    : null
+))
+const inheritedLabel = computed(() => (
+  props.transaction.spending_category?.source === 'correspondent'
+    ? `От корреспондента: ${props.transaction.spending_category.name}`
+    : null
+))
 
 const title = computed(() => props.transaction.correspondent || 'Без корреспондента')
 const operationLabel = computed(() => props.transaction.operation_name)
@@ -153,6 +180,18 @@ const meta = computed<CardMeta[]>(() => {
     })
   }
 
+  if (props.transaction.spending_category) {
+    items.push({
+      key: 'spending',
+      label: props.transaction.spending_category.name,
+      icon: props.transaction.spending_category.icon
+    })
+  }
+
+  if (props.transaction.note) {
+    items.push({ key: 'note', label: 'Заметка', icon: 'sticky_note_2' })
+  }
+
   return items
 })
 </script>
@@ -167,6 +206,13 @@ const meta = computed<CardMeta[]>(() => {
   padding: 14px 16px;
   background: #fff;
   border-radius: 12px;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    box-shadow: 0 8px 22px rgba(40, 47, 83, 0.08);
+  }
 
   &__icon {
     display: flex;

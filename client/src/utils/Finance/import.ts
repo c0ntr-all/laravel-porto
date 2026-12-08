@@ -44,11 +44,18 @@ export function formatFinanceFileSize (bytes: number): string {
 }
 
 export function financeImportSummary (result: IFinanceImportResult): string {
-  return [
-    `Загружено операций: ${result.created}.`,
+  const parts = [`Загружено операций: ${result.created}.`]
+
+  if (result.skipped > 0) {
+    parts.push(`Уже были в базе: ${result.skipped}.`)
+  }
+
+  parts.push(
     `Новых целей: ${result.counterpartiesCreated}.`,
     `Новых типов операций: ${result.operationTypesCreated}.`
-  ].join(' ')
+  )
+
+  return parts.join(' ')
 }
 
 export function financeImportErrors (error: unknown): string[] {

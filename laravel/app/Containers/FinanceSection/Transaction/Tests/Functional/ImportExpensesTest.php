@@ -177,6 +177,46 @@ class ImportExpensesTest extends TestCase
         $this->assertNull($amount('Перевод'));
     }
 
+    public function test_reimport_skips_rows_with_the_same_external_id(): void
+    {
+        $csv = "Дата;Цель;Операция;Сумма\n"
+            ."01.12.2026;Пятёрочка;Продукты;10,50\n"
+            ."01.12.2026;Пятёрочка;Продукты;10,50\n"
+            ."02.12.2026;Банк;Перевод;\n";
+
+        $this->actingAs($this->user, 'api')
+            ->post('/api/v1/finance/transactions/import', [
+                'file' => UploadedFile::fake()->createWithContent('expenses.csv', $csv),
+            ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.created', 3)
+            ->assertJsonPath('data.skipped', 0);
+
+        $ids = DB::table('finance_transactions')
+            ->where('user_id', $this->user->id)
+            ->orderBy('id')
+            ->pluck('external_transaction_id')
+            ->all();
+
+        $this->assertCount(3, $ids);
+        $this->assertCount(3, array_unique($ids));
+        foreach ($ids as $id) {
+            $this->assertIsString($id);
+            $this->assertTrue(str_starts_with($id, 'csv:'));
+        }
+
+        $this->actingAs($this->user, 'api')
+            ->post('/api/v1/finance/transactions/import', [
+                'file' => UploadedFile::fake()->createWithContent('expenses.csv', $csv),
+            ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.created', 0)
+            ->assertJsonPath('data.skipped', 3)
+            ->assertJsonPath('data.correspondents_created', 0);
+
+        $this->assertSame(3, DB::table('finance_transactions')->where('user_id', $this->user->id)->count());
+    }
+
     public function test_guest_cannot_import(): void
     {
         $this->post('/api/v1/finance/transactions/import', [

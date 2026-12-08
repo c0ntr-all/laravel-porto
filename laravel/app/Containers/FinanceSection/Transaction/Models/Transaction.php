@@ -9,6 +9,8 @@ use App\Containers\AppSection\User\Models\User;
 use App\Containers\FinanceSection\BonusTransaction\Models\BonusTransaction;
 use App\Containers\FinanceSection\Correspondent\Models\Correspondent;
 use App\Containers\FinanceSection\OperationType\Models\OperationType;
+use App\Containers\FinanceSection\SpendingCategory\Models\SpendingAssignment;
+use App\Containers\FinanceSection\SpendingCategory\Models\SpendingCategory;
 use App\Containers\FinanceSection\Transaction\Enums\TransactionDirectionEnum;
 use App\Containers\FinanceSection\Transaction\Enums\TransactionPaymentTypeEnum;
 use App\Containers\FinanceSection\Transaction\Enums\TransactionStateEnum;
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -37,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $balance_after_transaction
  * @property Carbon $date
  * @property string|null $time
+ * @property string|null $note
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -62,6 +66,8 @@ class Transaction extends ActivityLoggableModel
 
     public const CARD_MAX_LENGTH = 255;
 
+    public const NOTE_MAX_LENGTH = 2000;
+
     public const CURRENCY_LENGTH = 3;
 
     protected ContainerAliasEnum $loggableType = ContainerAliasEnum::FINANCE_TRANSACTION;
@@ -82,6 +88,7 @@ class Transaction extends ActivityLoggableModel
         'balance_after_transaction',
         'date',
         'time',
+        'note',
     ];
 
     protected $casts = [
@@ -109,6 +116,63 @@ class Transaction extends ActivityLoggableModel
     public function bonusTransactions(): HasMany
     {
         return $this->hasMany(BonusTransaction::class);
+    }
+
+    public function spendingAssignment(): MorphOne
+    {
+        return $this->morphOne(SpendingAssignment::class, 'spendable');
+    }
+
+    /**
+     * Direct assignment wins. Otherwise the correspondent's category is used.
+     *
+     * @return array{id: string, name: string, icon: string, source: string}|null
+     */
+    public function effectiveSpendingCategory(): ?array
+    {
+        $direct = $this->spendingAssignment?->category;
+
+        if ($direct !== null) {
+            return $this->spendingCategoryPayload($direct, 'transaction');
+        }
+
+        $inherited = $this->correspondent?->spendingAssignment?->category;
+
+        if ($inherited !== null) {
+            return $this->spendingCategoryPayload($inherited, 'correspondent');
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<int>  $categoryIds
+     */
+    public function scopeWhereEffectiveSpendingCategory(Builder $query, array $categoryIds): Builder
+    {
+        return $query->where(function (Builder $inner) use ($categoryIds): void {
+            $inner->whereHas('spendingAssignment', function (Builder $assignment) use ($categoryIds): void {
+                $assignment->whereIn('spending_category_id', $categoryIds);
+            })->orWhere(function (Builder $fallback) use ($categoryIds): void {
+                $fallback->whereDoesntHave('spendingAssignment')
+                    ->whereHas('correspondent.spendingAssignment', function (Builder $assignment) use ($categoryIds): void {
+                        $assignment->whereIn('spending_category_id', $categoryIds);
+                    });
+            });
+        });
+    }
+
+    /**
+     * @return array{id: string, name: string, icon: string, source: string}
+     */
+    private function spendingCategoryPayload(SpendingCategory $category, string $source): array
+    {
+        return [
+            'id' => (string) $category->id,
+            'name' => $category->name,
+            'icon' => $category->icon,
+            'source' => $source,
+        ];
     }
 
     public function resolveRouteBinding($value, $field = null)
